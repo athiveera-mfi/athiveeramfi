@@ -25,25 +25,74 @@ export function isPwa(): boolean {
   return Boolean(isStandaloneDisplay || isIosStandalone || isAndroidApp);
 }
 
+/**
+ * Detects whether the client is a mobile/tablet device (Android/iOS/iPadOS)
+ * rather than a Windows/macOS/Linux/ChromeOS laptop or desktop.
+ */
+export function isMobileDevice(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+
+  const uaData = (navigator as any).userAgentData;
+  if (uaData && typeof uaData.mobile === 'boolean') {
+    if (uaData.mobile) return true;
+    const platform = String(uaData.platform || '');
+    if (/^(Android|iOS)$/i.test(platform)) return true;
+    if (/^(Windows|macOS|Linux|Chrome OS)$/i.test(platform)) return false;
+  }
+
+  if ((window.navigator as any).standalone === true) return true;
+  if (typeof document !== 'undefined' && document.referrer.startsWith('android-app://')) return true;
+
+  const ua = navigator.userAgent || '';
+  if (/(Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini)/i.test(ua)) {
+    return true;
+  }
+
+  // iPadOS 13+ Safari / PWA in desktop UA mode reports MacIntel with multi-touch
+  if (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Extended persistent PWA mode is restricted strictly to Mobile/Tablet PWAs.
+ * Laptop/Desktop PWAs return false and follow standard Desktop/Browser 6h sessions.
+ */
+export function isMobilePwa(): boolean {
+  return isPwa() && isMobileDevice();
+}
+
 export const authStorage = {
   /**
-   * Retrieves the current auth token from localStorage or sessionStorage.
-   * Ensures auth persistence across multiple browser tabs (target="_blank" redirects).
+   * Retrieves the current auth token.
+   * Desktop/Laptop sessions use sessionStorage only (auto-logout on tab/window close);
+   * Mobile PWA persists across closes via localStorage.
    */
   getToken(): string | null {
     try {
-      return localStorage.getItem('athiveera_token') || sessionStorage.getItem('athiveera_token');
+      if (!isMobilePwa()) {
+        localStorage.removeItem('athiveera_token');
+        return sessionStorage.getItem('athiveera_token');
+      }
+      return sessionStorage.getItem('athiveera_token') || localStorage.getItem('athiveera_token');
     } catch {
       return null;
     }
   },
 
   /**
-   * Retrieves the cached user object from localStorage or sessionStorage.
+   * Retrieves the cached user object matching the active storage scope.
    */
   getUser(): User | null {
     try {
-      const raw = localStorage.getItem('athiveera_user') || sessionStorage.getItem('athiveera_user');
+      if (!isMobilePwa()) {
+        localStorage.removeItem('athiveera_user');
+        const raw = sessionStorage.getItem('athiveera_user');
+        return raw ? JSON.parse(raw) : null;
+      }
+      const raw = sessionStorage.getItem('athiveera_user') || localStorage.getItem('athiveera_user');
       if (!raw) return null;
       return JSON.parse(raw);
     } catch {
@@ -52,16 +101,23 @@ export const authStorage = {
   },
 
   /**
-   * Saves authentication session to both localStorage and sessionStorage.
-   * Guarantees that opening links in new tabs keeps the user authenticated.
+   * Persists auth credentials:
+   * - Mobile PWA (`isPwaClient === true`): sessionStorage + localStorage (5-day persistent login)
+   * - Desktop PWA / Web Browser: sessionStorage only (6h max and clears immediately on tab/window close)
    */
-  saveAuth(token: string, user: User, _isPwaClient?: boolean) {
+  saveAuth(token: string, user: User, isPwaClient?: boolean) {
     const userStr = JSON.stringify(user);
+    const shouldPersist = typeof isPwaClient === 'boolean' ? isPwaClient : isMobilePwa();
     try {
-      localStorage.setItem('athiveera_token', token);
-      localStorage.setItem('athiveera_user', userStr);
       sessionStorage.setItem('athiveera_token', token);
       sessionStorage.setItem('athiveera_user', userStr);
+      if (shouldPersist) {
+        localStorage.setItem('athiveera_token', token);
+        localStorage.setItem('athiveera_user', userStr);
+      } else {
+        localStorage.removeItem('athiveera_token');
+        localStorage.removeItem('athiveera_user');
+      }
     } catch (e) {
       console.warn('Unable to persist auth state to browser storage', e);
     }
@@ -73,8 +129,12 @@ export const authStorage = {
   updateUser(user: User) {
     const userStr = JSON.stringify(user);
     try {
-      localStorage.setItem('athiveera_user', userStr);
       sessionStorage.setItem('athiveera_user', userStr);
+      if (isMobilePwa()) {
+        localStorage.setItem('athiveera_user', userStr);
+      } else {
+        localStorage.removeItem('athiveera_user');
+      }
     } catch (e) {
       console.warn('Unable to update user in storage', e);
     }

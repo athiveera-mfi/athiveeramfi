@@ -22,6 +22,13 @@ export interface User {
   collectionsViewMode?: 'MODERN' | 'CLASSIC';
 }
 
+export interface BranchCurrentAccount {
+  _id?: string;
+  label: string;
+  accountNumber: string;
+  balance?: number;
+}
+
 export interface Branch {
   _id: string;
   code: string;
@@ -30,6 +37,8 @@ export interface Branch {
   phone: string;
   cashBalance: number;
   bankBalance: number;
+  currentAccountNumber?: string;
+  currentAccounts?: BranchCurrentAccount[];
   active: boolean;
 }
 
@@ -56,6 +65,10 @@ export interface Customer {
   } | null;
   status: 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
   notes: string;
+  noReloan?: boolean;
+  noReloanReason?: string;
+  noReloanByName?: string;
+  noReloanAt?: string | null;
   createdAt: string;
 }
 

@@ -12,9 +12,10 @@ import {
   XCircle
 } from 'lucide-react';
 import { api } from '../services/api';
-import { useAuth } from '../context/AuthContext';
-import { useBranch } from '../context/BranchContext';
-import { getPageCapabilities } from '../utils/permissions';
+import { useAuth, useBranch } from '../context/appContexts';
+import { useDebounce } from '../hooks/useDebounce';
+import { extractBranchId, getPageCapabilities } from '../utils/permissions';
+import { formatShortLoanNumber, matchesLoanNumberSearch } from '../utils/loanNumber';
 
 export const Logs: React.FC = () => {
   const { user } = useAuth();
@@ -23,6 +24,7 @@ export const Logs: React.FC = () => {
 
   const [reqStatusFilter, setReqStatusFilter] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | 'ALL'>('PENDING');
   const [logSearch, setLogSearch] = useState('');
+  const debouncedLogSearch = useDebounce(logSearch, 300);
   const [reviewingReq, setReviewingReq] = useState<{ item: any; action: 'APPROVE' | 'REJECT' } | null>(null);
   const [reviewNotes, setReviewNotes] = useState('');
 
@@ -43,18 +45,18 @@ export const Logs: React.FC = () => {
   });
 
   const { data: logsData, isLoading: logsLoading } = useQuery({
-    queryKey: ['auditLogs', selectedBranchId, logSearch.trim()],
+    queryKey: ['auditLogs', selectedBranchId, debouncedLogSearch.trim()],
     queryFn: () =>
       api.getLogs({
         branchId: selectedBranchId || undefined,
-        search: logSearch.trim() || undefined,
+        search: debouncedLogSearch.trim() || undefined,
         limit: 200
       }),
     refetchInterval: 25000
   });
 
   const requests: any[] = requestsData?.requests || [];
-  const rawLogs: any[] = logsData?.logs || [];
+  const rawLogs: any[] = useMemo(() => logsData?.logs || [], [logsData?.logs]);
 
   const filteredLogs = useMemo(() => {
     const q = logSearch.trim().toLowerCase();
@@ -62,7 +64,7 @@ export const Logs: React.FC = () => {
     return rawLogs.filter(
       (l) =>
         (l.receiptNumber || '').toLowerCase().includes(q) ||
-        (l.loanNumber || '').toLowerCase().includes(q) ||
+        matchesLoanNumberSearch(l.loanNumber, q) ||
         (l.customerName || '').toLowerCase().includes(q) ||
         (l.collectorName || '').toLowerCase().includes(q) ||
         (l.requestedByName || '').toLowerCase().includes(q) ||
@@ -147,9 +149,10 @@ export const Logs: React.FC = () => {
   const canActOnRequest = (reqItem: any) => {
     if (!isApproverRole || reqItem.status !== 'PENDING') return false;
     if (user?.role === 'MAIN_ADMIN') return true;
-    if (!selectedBranchId || isReadOnlyBranch || logsCaps.isReadOnly) return false;
-    const myBranchId = String((user?.branchId as any)?._id || user?.branchId || '');
-    return Boolean(myBranchId && myBranchId === String(reqItem.branchId));
+    if (isReadOnlyBranch) return false;
+    const myBranchId = extractBranchId(user?.branchId) || extractBranchId((user as any)?.branch);
+    const reqBranchId = extractBranchId(reqItem.branchId);
+    return Boolean(myBranchId && reqBranchId && myBranchId === reqBranchId);
   };
 
   return (
@@ -187,7 +190,7 @@ export const Logs: React.FC = () => {
               <span>Collection Deletion Approval Queue</span>
             </h2>
             <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
-              Approving removes the collection receipt & cash ledger entry completely and restores the borrower installment.
+              Approving removes the collection receipt & cash ledger entry completely and restores the customer installment.
             </p>
           </div>
 
@@ -210,7 +213,25 @@ export const Logs: React.FC = () => {
         </div>
 
         {requestsLoading ? (
-          <p className="text-xs text-stone-400 py-4 text-center">Loading deletion requests...</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {[0, 1].map((idx) => (
+              <div key={idx} className="glass-skeleton p-3.5 rounded-xl space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-1.5 flex-1">
+                    <div className="flex items-center gap-2">
+                      <div className="h-4 w-28 bg-stone-300 dark:bg-stone-700 rounded" />
+                      <div className="h-4 w-16 bg-rose-500/20 rounded" />
+                      <div className="h-4 w-12 bg-stone-200 dark:bg-stone-800 rounded" />
+                    </div>
+                    <div className="h-3.5 w-44 max-w-full bg-stone-300/80 dark:bg-stone-700 rounded" />
+                    <div className="h-3 w-56 max-w-full bg-stone-200 dark:bg-stone-800 rounded" />
+                  </div>
+                  <div className="h-5 w-16 bg-amber-500/20 rounded-lg shrink-0" />
+                </div>
+                <div className="h-8 bg-stone-200/70 dark:bg-stone-800/70 rounded-lg" />
+              </div>
+            ))}
+          </div>
         ) : requests.length === 0 ? (
           <div className="py-6 text-center text-xs text-stone-500 dark:text-stone-400">
             No {reqStatusFilter !== 'ALL' ? reqStatusFilter.toLowerCase() : ''} collection deletion requests found.
@@ -218,9 +239,9 @@ export const Logs: React.FC = () => {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {requests.map((r: any) => {
-              const payDateStr = r.paymentDate ? new Date(r.paymentDate).toLocaleDateString('en-GB') : '-';
+              const payDateStr = r.paymentDate ? new Date(r.paymentDate).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' }) : '-';
               const reqDateStr = r.createdAt
-                ? new Date(r.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+                ? new Date(r.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })
                 : '-';
               return (
                 <div
@@ -244,7 +265,7 @@ export const Logs: React.FC = () => {
                         {r.customerName} {r.customerPhone ? `• ${r.customerPhone}` : ''}
                       </p>
                       <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                        Loan: <span className="font-mono font-bold">{r.loanNumber}</span>
+                        Loan: <span className="font-mono font-bold" title={r.loanNumber}>{formatShortLoanNumber(r.loanNumber)}</span>
                         {r.groupName ? ` • ${r.groupName}${r.groupCode ? ` (#${r.groupCode})` : ''}` : ''}
                         {r.installmentNumber ? ` • Inst. #${r.installmentNumber}` : ''}
                       </p>
@@ -347,14 +368,26 @@ export const Logs: React.FC = () => {
               type="text"
               value={logSearch}
               onChange={(e) => setLogSearch(e.target.value)}
-              placeholder="Search receipt, borrower, staff, approver..."
+              placeholder="Search receipt, customer, staff, approver..."
               className="w-full pl-8 pr-3 py-1.5 bg-[#faf6ee] dark:bg-[#251b14] border border-[#ded3be] dark:border-[#442a1b] rounded-xl text-xs font-medium text-stone-800 dark:text-stone-100 focus:outline-none focus:border-amber-600"
             />
           </div>
         </div>
 
         {logsLoading ? (
-          <p className="text-xs text-stone-400 py-8 text-center">Loading audit logs...</p>
+          <div className="space-y-3">
+            {[0, 1, 2, 3].map((idx) => (
+              <div key={idx} className="glass-skeleton p-4 rounded-xl space-y-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="h-5 w-32 bg-rose-500/20 rounded-md" />
+                  <div className="h-4 w-24 bg-stone-300 dark:bg-stone-700 rounded" />
+                  <div className="h-4 w-16 bg-amber-500/20 rounded" />
+                </div>
+                <div className="h-3.5 w-72 max-w-full bg-stone-200 dark:bg-stone-800 rounded" />
+                <div className="h-3 w-52 max-w-full bg-stone-200/70 dark:bg-stone-800/70 rounded" />
+              </div>
+            ))}
+          </div>
         ) : filteredLogs.length === 0 ? (
           <div className="py-10 text-center text-xs text-stone-500 dark:text-stone-400">
             No audit log records found.
@@ -368,10 +401,11 @@ export const Logs: React.FC = () => {
                     month: 'short',
                     year: 'numeric',
                     hour: '2-digit',
-                    minute: '2-digit'
+                    minute: '2-digit',
+                    timeZone: 'Asia/Kolkata'
                   })
                 : '-';
-              const payDate = log.paymentDate ? new Date(log.paymentDate).toLocaleDateString('en-GB') : '-';
+              const payDate = log.paymentDate ? new Date(log.paymentDate).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' }) : '-';
               return (
                 <div
                   key={log._id}
@@ -398,7 +432,7 @@ export const Logs: React.FC = () => {
                         {log.customerName}
                         {log.customerCode ? ` (${log.customerCode})` : ''}
                         {log.customerPhone ? ` • ${log.customerPhone}` : ''}
-                        {log.loanNumber ? ` • Loan ${log.loanNumber}` : ''}
+                        {log.loanNumber ? ` • Loan ${formatShortLoanNumber(log.loanNumber)}` : ''}
                         {log.groupName ? ` • ${log.groupName}` : ''}
                       </p>
                     </div>
@@ -483,7 +517,7 @@ export const Logs: React.FC = () => {
                 {reviewingReq.item.receiptNumber} • ₹{Number(reviewingReq.item.amount || 0).toLocaleString('en-IN')}
               </p>
               <p className="text-stone-700 dark:text-stone-300">
-                {reviewingReq.item.customerName} ({reviewingReq.item.loanNumber})
+                {reviewingReq.item.customerName} (<span title={reviewingReq.item.loanNumber}>{formatShortLoanNumber(reviewingReq.item.loanNumber)}</span>)
               </p>
               <p className="text-rose-700 dark:text-rose-300 font-semibold">
                 Reason: {reviewingReq.item.reason}

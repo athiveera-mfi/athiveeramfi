@@ -16,15 +16,15 @@ import {
   X
 } from 'lucide-react';
 import { api } from '../services/api';
-import { formatProductTierName } from './Loans';
-import { useAuth } from '../context/AuthContext';
-import { useBranch } from '../context/BranchContext';
+import { useAuth, useBranch } from '../context/appContexts';
 import { usePagePermission } from '../hooks/usePagePermission';
+import { useScopedState } from '../hooks/useScopedState';
 import { extractBranchId, getPageCapabilities } from '../utils/permissions';
 import { SortableTh } from '../components/SortableTh';
 import { useTableSort } from '../utils/tableSort';
 import { getInstallmentUnits, getLoanMonthlyScheduleLabel, isMonthlyLoan } from '../utils/scheduleLabel';
 import { formatInstallmentStatusLabel, formatLoanStatusLabel } from '../utils/loanStatusLabel';
+import { formatShortLoanNumber, formatProductTierName } from '../utils/loanNumber';
 
 export const CustomerDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -53,13 +53,9 @@ export const CustomerDetail: React.FC = () => {
   });
   const [editFormError, setEditFormError] = useState('');
 
-  const [selectedLoanId, setSelectedLoanId] = useState<string | null>(null);
+  const [selectedLoanId, setSelectedLoanId] = useScopedState<string | null>(null, id || '');
 
-  React.useEffect(() => {
-    setSelectedLoanId(null);
-  }, [id]);
-
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ['customer', id],
     queryFn: () => api.getCustomer(id!),
     enabled: !!id,
@@ -150,7 +146,7 @@ export const CustomerDetail: React.FC = () => {
     loans[0]?._id;
 
   // Fetch full details, installments and payments for the selected cycle
-  const { data: loanDetailData } = useQuery({
+  const { data: loanDetailData, isLoading: isLoanDetailLoading } = useQuery({
     queryKey: ['loanDetails', effectiveLoanId],
     queryFn: () => api.getLoan(effectiveLoanId!),
     enabled: !!effectiveLoanId,
@@ -158,9 +154,17 @@ export const CustomerDetail: React.FC = () => {
     staleTime: 0
   });
 
+  const isViewingDefaultActive = !effectiveLoanId || effectiveLoanId === activeLoan?._id;
   const currentLoan = loanDetailData?.loan || (loans.find((l: any) => l._id === effectiveLoanId) || activeLoan);
-  const installments = loanDetailData?.installments || data?.installments || [];
-  const payments = loanDetailData?.payments || data?.payments || [];
+  const installments = loanDetailData?.installments ?? (isViewingDefaultActive ? data?.installments : []) ?? [];
+  const payments = loanDetailData?.payments ?? (isViewingDefaultActive ? data?.payments : []) ?? [];
+
+  const { data: loanPresetsData } = useQuery({
+    queryKey: ['loanPresets'],
+    queryFn: () => api.getLoanPresets(),
+    staleTime: 10 * 60 * 1000
+  });
+  const dbTiers = loanPresetsData?.tiers || loanPresetsData?.presets || [];
 
   const { sortState: instSortState, toggleSort: toggleInstSort, sortedRows: sortedInstallments } = useTableSort(installments, {
     installmentNumber: (i: any) => Number(i.installmentNumber || 0),
@@ -186,8 +190,41 @@ export const CustomerDetail: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[300px]">
-        <p className="text-xs text-slate-400">Loading customer profile...</p>
+      <div className="space-y-6 animate-pulse">
+        <div className="h-5 w-36 bg-stone-200 dark:bg-stone-800 rounded-md" />
+        <div className="glass-skeleton p-6 rounded-2xl space-y-4">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-amber-500/20" />
+            <div className="space-y-2 flex-1">
+              <div className="h-6 w-48 bg-stone-300 dark:bg-stone-700 rounded-md" />
+              <div className="h-3.5 w-64 bg-stone-200 dark:bg-stone-800 rounded-md" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-16 bg-stone-200/70 dark:bg-stone-800/70 rounded-xl" />
+            ))}
+          </div>
+        </div>
+        <div className="glass-skeleton p-5 rounded-2xl space-y-3">
+          <div className="h-4 w-44 bg-stone-300 dark:bg-stone-700 rounded-md" />
+          {[0, 1, 2, 3, 4].map((r) => (
+            <div key={r} className="h-9 bg-stone-200/70 dark:bg-stone-800/70 rounded-lg" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="bg-white p-8 rounded-xl text-center space-y-3">
+        <AlertCircle className="w-8 h-8 text-rose-500 mx-auto" />
+        <h3 className="text-base font-bold text-slate-800">Failed to load customer profile</h3>
+        <p className="text-xs text-slate-500">{(error as any)?.message || 'Please check your connection and try again.'}</p>
+        <Link to="/customers" className="text-xs text-brand-600 hover:underline">
+          &larr; Back to customer directory
+        </Link>
       </div>
     );
   }
@@ -426,7 +463,7 @@ export const CustomerDetail: React.FC = () => {
                 }`}
               >
                 <div className="flex items-center justify-between mb-2">
-                  <span className="font-mono text-xs font-bold text-slate-700">{l.loanNumber}</span>
+                  <span className="font-mono text-xs font-bold text-slate-700" title={l.loanNumber}>{formatShortLoanNumber(l.loanNumber)}</span>
                   <div className="flex items-center gap-1.5">
                     {isSelected && (
                       <span className="bg-brand-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
@@ -442,7 +479,7 @@ export const CustomerDetail: React.FC = () => {
                     </span>
                   </div>
                 </div>
-                <p className="text-xs text-slate-500">Cycle {l.cycle} &bull; {formatProductTierName(l.productType, l.principal, l.tenureWeeks)}</p>
+                <p className="text-xs text-slate-500">Cycle {l.cycle} &bull; {formatProductTierName(l.productType, l.principal, l.tenureWeeks, dbTiers, l.interestAmount)}</p>
                 {(l.groupId?.collectionDay || l.collectionDay) && (
                   <div className="flex items-center gap-1.5 flex-wrap mt-1">
                     <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-amber-100 text-amber-900 border border-amber-300">
@@ -498,7 +535,7 @@ export const CustomerDetail: React.FC = () => {
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="text-sm font-bold text-slate-800">
-                  Repayment Schedule — Cycle {currentLoan.cycle} ({currentLoan.loanNumber})
+                  Repayment Schedule — Cycle {currentLoan.cycle} (<span title={currentLoan.loanNumber}>{formatShortLoanNumber(currentLoan.loanNumber)}</span>)
                 </h3>
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                   currentLoan.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-800' :
@@ -539,7 +576,13 @@ export const CustomerDetail: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {sortedInstallments.map((inst: any) => {
+                {isLoanDetailLoading ? (
+                  <tr>
+                    <td colSpan={10} className="text-center py-8 text-stone-400">
+                      Loading cycle installment schedule...
+                    </td>
+                  </tr>
+                ) : sortedInstallments.map((inst: any) => {
                   const displayStatus = formatInstallmentStatusLabel(inst.status, inst.dueDate);
                   return (
                   <tr key={inst._id} className="hover:bg-slate-50/80 transition">
@@ -670,7 +713,7 @@ export const CustomerDetail: React.FC = () => {
               {/* Section 1: Basic Information */}
               <div className="space-y-3">
                 <h4 className="font-bold text-amber-950 uppercase tracking-wider text-[11px] border-b border-[#ece3d4] pb-1">
-                  1. Borrower Basic Information
+                  1. Customer Basic Information
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
@@ -839,7 +882,7 @@ export const CustomerDetail: React.FC = () => {
                       type="text"
                       value={editFormData.notes}
                       onChange={(e) => setEditFormData({ ...editFormData, notes: e.target.value })}
-                      placeholder="Any additional borrower remarks..."
+                      placeholder="Any additional customer remarks..."
                       className="w-full px-3 py-2 bg-white border border-[#ded3be] rounded-xl font-medium text-stone-900 focus:outline-none focus:border-amber-600"
                     />
                   </div>

@@ -1,6 +1,6 @@
 // Version & asset list injected automatically at build time by vite.config.ts
 const BUILD_VERSION = '__CACHE_VERSION__';
-const CACHE_NAME = BUILD_VERSION.includes('__CACHE_VERSION') ? 'athiveera-mfi-dev-v5' : BUILD_VERSION;
+const CACHE_NAME = BUILD_VERSION.includes('__CACHE_VERSION') ? 'athiveera-mfi-dev-v9' : BUILD_VERSION;
 
 const INJECTED_ASSETS = ["__PRECACHE_ASSETS__"];
 const DEFAULT_ASSETS = [

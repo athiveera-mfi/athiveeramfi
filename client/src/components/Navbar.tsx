@@ -22,21 +22,18 @@ import {
   Trash2
 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useAuth } from '../context/AuthContext';
-import { useBranch } from '../context/BranchContext';
-import { useSidebar } from '../context/SidebarContext';
-import { useTheme } from '../context/ThemeContext';
+import { useAuth, useBranch, useSidebar, useTheme } from '../context/appContexts';
 import { getOutboxItems, OUTBOX_CHANGED_EVENT } from '../utils/offlineDb';
 import { syncOfflineOutbox } from '../utils/offlineSync';
 import { api, withForceRefresh } from '../services/api';
 import { getPageCapabilities, getRoutePageKey } from '../utils/permissions';
+import { useScopedState } from '../hooks/useScopedState';
 
 export const Navbar: React.FC = () => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { user, logout, isOnline } = useAuth();
   const {
-    branches,
     accessibleBranches,
     selectedBranchId,
     setSelectedBranchId,
@@ -52,8 +49,8 @@ export const Navbar: React.FC = () => {
   const pageCaps = currentPageKey ? getPageCapabilities(user, currentPageKey, selectedBranchId) : null;
   const [isManualRefreshing, setIsManualRefreshing] = useState(false);
   const [outboxCounts, setOutboxCounts] = useState<{ pending: number; conflict: number }>({ pending: 0, conflict: 0 });
-  const [isNotifOpen, setIsNotifOpen] = useState(false);
-  const [isActionsOpen, setIsActionsOpen] = useState(false);
+  const [isNotifOpen, setIsNotifOpen] = useScopedState<boolean>(false, location.pathname);
+  const [isActionsOpen, setIsActionsOpen] = useScopedState<boolean>(false, location.pathname);
   const notifContainerRef = useRef<HTMLDivElement | null>(null);
   const actionsContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -112,11 +109,6 @@ export const Navbar: React.FC = () => {
   const isMainAdmin = user?.role === 'MAIN_ADMIN';
 
   useEffect(() => {
-    setIsNotifOpen(false);
-    setIsActionsOpen(false);
-  }, [location.pathname]);
-
-  useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (notifContainerRef.current && !notifContainerRef.current.contains(e.target as Node)) {
         setIsNotifOpen(false);
@@ -127,7 +119,7 @@ export const Navbar: React.FC = () => {
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  }, [setIsNotifOpen, setIsActionsOpen]);
 
   useEffect(() => {
     const refreshCounts = async () => {
@@ -183,14 +175,22 @@ export const Navbar: React.FC = () => {
     }
   };
 
-  const todayStr = new Date().toLocaleDateString('en-IN', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric'
+  const [{ todayStr, todayWeekday }] = useState(() => {
+    const now = new Date();
+    return {
+      todayStr: now.toLocaleDateString('en-IN', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'Asia/Kolkata'
+      }),
+      todayWeekday: now.toLocaleDateString('en-US', {
+        weekday: 'long',
+        timeZone: 'Asia/Kolkata'
+      }).toUpperCase()
+    };
   });
-
-  const todayWeekday = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'][new Date().getDay()];
 
   return (
     <header className="h-16 bg-[#fffdfa] dark:bg-[#18120e] border-b border-[#ece3d4] dark:border-[#382d24] px-2.5 sm:px-6 flex items-center justify-between no-print z-10 sticky top-0 shadow-xs transition-colors duration-200">
@@ -224,7 +224,7 @@ export const Navbar: React.FC = () => {
         {/* Branch Selector */}
         <div className="flex items-center gap-1 sm:gap-2 bg-[#f6f0e4] dark:bg-[#251b14] rounded-xl p-1.5 px-2 sm:px-3 border border-[#ded3be] dark:border-amber-900/40 min-w-0">
           <Building2 className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-amber-700 dark:text-amber-400 shrink-0" />
-          <span className="hidden xs:inline text-xs font-bold text-amber-900/80 dark:text-amber-300/80 uppercase tracking-wider shrink-0">Branch:</span>
+          <span className="hidden sm:inline text-xs font-bold text-amber-900/80 dark:text-amber-300/80 uppercase tracking-wider shrink-0">Branch:</span>
 
           {canSwitchBranch ? (
             <select
@@ -235,7 +235,7 @@ export const Navbar: React.FC = () => {
               {canViewConsolidated && (
                 <option value="" className="dark:bg-[#1f1610] dark:text-stone-100">All Branches</option>
               )}
-              {(accessibleBranches.length > 0 ? accessibleBranches : branches).map((b) => (
+              {accessibleBranches.map((b) => (
                 <option key={b._id} value={b._id} className="dark:bg-[#1f1610] dark:text-stone-100">
                   {b.name} ({b.code})
                 </option>

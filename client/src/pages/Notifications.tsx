@@ -14,7 +14,7 @@ import {
   XCircle
 } from 'lucide-react';
 import { api } from '../services/api';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/appContexts';
 
 type NotifFilter = 'ALL' | 'UNREAD' | 'FOLLOW_UPS' | 'TRANSFERS' | 'REVERSALS';
 
@@ -36,32 +36,37 @@ export const Notifications: React.FC = () => {
     networkMode: 'online'
   });
 
-  const notifications: any[] = data?.notifications || [];
+  const notifications: any[] = useMemo(() => data?.notifications || [], [data?.notifications]);
   const unreadCount: number = data?.unreadCount || 0;
 
   const markReadMutation = useMutation({
     mutationFn: (id: string) => api.markNotificationRead(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onError: (err: any) => alert(err?.message || 'Failed to mark notification as read')
   });
 
   const markAllMutation = useMutation({
     mutationFn: () => api.markAllNotificationsRead(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onError: (err: any) => alert(err?.message || 'Failed to mark all notifications as read')
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.deleteNotification(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onError: (err: any) => alert(err?.message || 'Failed to dismiss notification')
   });
 
   const deleteForAllMutation = useMutation({
     mutationFn: (id: string) => api.deleteNotificationForAll(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onError: (err: any) => alert(err?.message || 'Failed to delete notification for all users')
   });
 
   const deleteAllForAllMutation = useMutation({
     mutationFn: () => api.deleteAllNotificationsForAll(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onError: (err: any) => alert(err?.message || 'Failed to clear notifications for all users')
   });
 
   const storedNotificationCount = notifications.filter((n) => !n.isLivePendingTransfer).length;
@@ -192,8 +197,17 @@ export const Notifications: React.FC = () => {
       {/* Notification Cards */}
       <div className="space-y-2.5">
         {isLoading ? (
-          <div className="p-8 text-center text-xs text-stone-500 bg-white/70 dark:bg-[#1a120c] rounded-2xl border border-[#ded3be] dark:border-[#442a1b]">
-            Loading notifications...
+          <div className="space-y-2.5">
+            {[0, 1, 2, 3, 4].map((idx) => (
+              <div key={idx} className="glass-skeleton rounded-2xl p-4 flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/15 dark:bg-amber-400/10 shrink-0 mt-0.5" />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="h-4 w-48 max-w-full bg-stone-300/80 dark:bg-stone-700 rounded" />
+                  <div className="h-3.5 w-80 max-w-full bg-stone-200/80 dark:bg-stone-800 rounded" />
+                  <div className="h-3 w-40 max-w-full bg-stone-200/60 dark:bg-stone-800/70 rounded" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : filtered.length === 0 ? (
           <div className="p-10 text-center space-y-2 bg-white/70 dark:bg-[#1a120c] rounded-2xl border border-[#ded3be] dark:border-[#442a1b]">
@@ -210,7 +224,8 @@ export const Notifications: React.FC = () => {
                   month: 'short',
                   year: 'numeric',
                   hour: '2-digit',
-                  minute: '2-digit'
+                  minute: '2-digit',
+                  timeZone: 'Asia/Kolkata'
                 })
               : '';
             return (

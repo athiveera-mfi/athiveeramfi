@@ -1,43 +1,35 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { TrendingDown, Plus, CheckCircle, Clock, Edit3, Trash2, X, ArrowUp, ArrowDown, ArrowUpDown, Calendar, Search, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { TrendingDown, Plus, Edit3, Trash2, X, ArrowUp, ArrowDown, ArrowUpDown, Calendar, Search, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { api } from '../services/api';
-import { useBranch } from '../context/BranchContext';
-import { useAuth } from '../context/AuthContext';
+import { useBranch, useAuth } from '../context/appContexts';
 import { usePagePermission } from '../hooks/usePagePermission';
 import { extractBranchId, getPageCapabilities } from '../utils/permissions';
 import { getLocalDateString } from '../utils/dateUtils';
+import { GlassTableSkeleton } from '../components/GlassTableSkeleton';
 
-const GlassExpenseTableSkeleton: React.FC<{ columnsCount: number }> = ({ columnsCount }) => (
-  <>
-    {[...Array(6)].map((_, i) => (
-      <tr key={`exp-skel-${i}`} className="animate-pulse border-b border-[#ece3d4]/50">
-        {[...Array(columnsCount)].map((_, j) => (
-          <td key={`cell-${j}`} className="px-4 py-3">
-            <div className={`h-4 bg-stone-200/70 dark:bg-amber-900/20 rounded-md ${j === 0 ? 'w-20' : j === 1 ? 'w-16' : j === 5 ? 'w-14' : 'w-24'}`} />
-          </td>
-        ))}
-      </tr>
-    ))}
-  </>
+const GlassExpenseTableSkeleton: React.FC<{ columnsCount: number; hasActionColumn?: boolean }> = ({
+  columnsCount,
+  hasActionColumn = true
+}) => (
+  <GlassTableSkeleton rows={6} columns={columnsCount} hasActionColumn={hasActionColumn} />
 );
 
 export const Expenses: React.FC = () => {
   const { selectedBranchId } = useBranch();
   const { user } = useAuth();
-  const { canCreate, canEdit, canDelete } = usePagePermission('expenses');
+  const { canCreate, canEdit } = usePagePermission('expenses');
   const canAct = canEdit;
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const urlDate = searchParams.get('date');
-  const [dateFilter, setDateFilter] = useState<string>(urlDate || '');
-
-  useEffect(() => {
-    if (urlDate) {
-      setDateFilter(urlDate);
-    }
-  }, [urlDate]);
+  const [dateState, setDateState] = useState<{ syncedUrl: string | null; value: string }>({
+    syncedUrl: urlDate,
+    value: urlDate || ''
+  });
+  const dateFilter = urlDate && dateState.syncedUrl !== urlDate ? urlDate : dateState.value;
+  const setDateFilter = (nextDate: string) => setDateState({ syncedUrl: urlDate, value: nextDate });
 
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -70,6 +62,11 @@ export const Expenses: React.FC = () => {
       alert(err.message || 'Failed to create category');
     }
   });
+
+  const [search, setSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('ALL');
+  const [pageSize, setPageSize] = useState<number | 'ALL'>(50);
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
   const deleteCategoryMutation = useMutation({
     mutationFn: (name: string) => api.deleteExpenseCategory(name),
@@ -254,7 +251,11 @@ export const Expenses: React.FC = () => {
       alert('Select a specific branch (not Consolidated) before recording an expense.');
       return;
     }
-    const rawAmt = parseFloat(formData.amount) || 0;
+    const rawAmt = parseFloat(formData.amount);
+    if (!Number.isFinite(rawAmt) || rawAmt === 0) {
+      alert('Please enter a valid non-zero expense amount.');
+      return;
+    }
     const effectiveType: 'DR' | 'CR' = rawAmt < 0 ? 'CR' : formData.voucherType;
     const signedAmt = effectiveType === 'CR' ? -Math.abs(rawAmt) : Math.abs(rawAmt);
     createExpenseMutation.mutate({
@@ -265,7 +266,7 @@ export const Expenses: React.FC = () => {
     });
   };
 
-  const expenses = data?.expenses || [];
+  const expenses = useMemo(() => data?.expenses || [], [data?.expenses]);
   const totalAmount = data?.totalAmount || 0;
 
   const [sortCol, setSortCol] = useState<string>('date');
@@ -280,7 +281,7 @@ export const Expenses: React.FC = () => {
     }
   };
 
-  const sortedExpenses = [...expenses].sort((a: any, b: any) => {
+  const sortedExpenses = useMemo(() => [...expenses].sort((a: any, b: any) => {
     if (sortCol === 'voucherNumber') {
       const cmp = (a.voucherNumber || '').localeCompare(b.voucherNumber || '');
       return sortDir === 'asc' ? cmp : -cmp;
@@ -316,12 +317,7 @@ export const Expenses: React.FC = () => {
       return sortDir === 'asc' ? cmp : -cmp;
     }
     return 0;
-  });
-
-  const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('ALL');
-  const [pageSize, setPageSize] = useState<number | 'ALL'>(50);
-  const [currentPage, setCurrentPage] = useState<number>(1);
+  }), [expenses, sortCol, sortDir]);
 
   const filteredExpenses = useMemo(() => {
     let list = sortedExpenses;
@@ -332,7 +328,8 @@ export const Expenses: React.FC = () => {
       });
     }
     if (selectedCategory !== 'ALL') {
-      list = list.filter((e: any) => (e.category || '').toUpperCase() === selectedCategory);
+      const targetCat = selectedCategory.trim().toUpperCase();
+      list = list.filter((e: any) => (e.category || '').trim().toUpperCase() === targetCat);
     }
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -349,9 +346,10 @@ export const Expenses: React.FC = () => {
   }, [sortedExpenses, dateFilter, selectedCategory, search]);
 
   const totalCount = filteredExpenses.length;
-  const totalPages = pageSize === 'ALL' ? 1 : Math.ceil(totalCount / (typeof pageSize === 'number' ? pageSize : 50));
-  const startIndex = pageSize === 'ALL' ? 0 : (currentPage - 1) * pageSize;
-  const endIndex = pageSize === 'ALL' ? totalCount : Math.min(startIndex + pageSize, totalCount);
+  const totalPages = pageSize === 'ALL' ? 1 : Math.max(1, Math.ceil(totalCount / (typeof pageSize === 'number' ? pageSize : 50)));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = pageSize === 'ALL' ? 0 : (safePage - 1) * (typeof pageSize === 'number' ? pageSize : 50);
+  const endIndex = pageSize === 'ALL' ? totalCount : Math.min(startIndex + (typeof pageSize === 'number' ? pageSize : 50), totalCount);
 
   const pagedExpenses = useMemo(() => {
     if (pageSize === 'ALL') return filteredExpenses;
@@ -415,7 +413,12 @@ export const Expenses: React.FC = () => {
                   : 'Total Recorded Expenses'}
             </span>
             <p className="text-3xl font-black text-stone-900 dark:text-white mt-1">
-              ₹{(hasActiveFilter ? filteredTotal : totalAmount).toLocaleString('en-IN')}
+              {(() => {
+                const amt = hasActiveFilter ? filteredTotal : totalAmount;
+                return amt < 0
+                  ? `-₹${Math.abs(amt).toLocaleString('en-IN')}`
+                  : `₹${amt.toLocaleString('en-IN')}`;
+              })()}
             </p>
           </div>
           <div className="p-3 bg-rose-500/15 dark:bg-rose-950/40 rounded-2xl border border-rose-300/40 dark:border-rose-800/60 text-rose-700 dark:text-rose-400 shadow-xs">
@@ -600,7 +603,7 @@ export const Expenses: React.FC = () => {
                   </div>
                 </th>
                 {canAct && (
-                  <th className="px-4 py-3 text-right whitespace-nowrap sticky right-0 bg-[#f6f0e4] z-20 shadow-[-6px_0_10px_-4px_rgba(0,0,0,0.12)]">
+                  <th className="px-4 py-3 text-right whitespace-nowrap">
                     Action
                   </th>
                 )}
@@ -608,7 +611,7 @@ export const Expenses: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-[#ece3d4]">
               {isLoading ? (
-                <GlassExpenseTableSkeleton columnsCount={canAct ? 9 : 8} />
+                <GlassExpenseTableSkeleton columnsCount={canAct ? 9 : 8} hasActionColumn={canAct} />
               ) : pagedExpenses.length > 0 ? (
                 pagedExpenses.map((e: any) => (
                   <tr key={e._id} className="group hover:bg-[#fbf7f0] transition">
@@ -640,7 +643,7 @@ export const Expenses: React.FC = () => {
                     {canAct && (() => {
                       const rowCaps = getPageCapabilities(user, 'expenses', extractBranchId(e.branchId) || selectedBranchId);
                       return (
-                        <td className="px-4 py-3 text-right whitespace-nowrap sticky right-0 bg-[#fffdfa] dark:bg-[#23160e] group-hover:bg-[#fbf7f0] z-10 shadow-[-6px_0_10px_-4px_rgba(0,0,0,0.1)] transition-colors">
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
                             {rowCaps.canDelete && e.status === 'PENDING' && (
                               <button
@@ -708,15 +711,15 @@ export const Expenses: React.FC = () => {
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => setCurrentPage(1)}
-              disabled={currentPage <= 1}
+              disabled={safePage <= 1}
               className="p-1.5 rounded-lg border border-[#ded3be] bg-white text-stone-700 hover:bg-stone-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
               title="First Page"
             >
               <ChevronsLeft className="w-4 h-4" />
             </button>
             <button
-              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-              disabled={currentPage <= 1}
+              onClick={() => setCurrentPage(p => Math.max(1, Math.min(totalPages, p) - 1))}
+              disabled={safePage <= 1}
               className="p-1.5 rounded-lg border border-[#ded3be] bg-white text-stone-700 hover:bg-stone-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
               title="Previous Page"
             >
@@ -724,12 +727,12 @@ export const Expenses: React.FC = () => {
             </button>
 
             <div className="px-3 py-1 bg-white border border-[#ded3be] rounded-lg font-bold text-stone-900 text-xs">
-              Page {currentPage} of {Math.max(1, totalPages)}
+              Page {safePage} of {totalPages}
             </div>
 
             <button
-              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-              disabled={currentPage >= totalPages}
+              onClick={() => setCurrentPage(p => Math.min(totalPages, Math.min(totalPages, p) + 1))}
+              disabled={safePage >= totalPages}
               className="p-1.5 rounded-lg border border-[#ded3be] bg-white text-stone-700 hover:bg-stone-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
               title="Next Page"
             >
@@ -737,7 +740,7 @@ export const Expenses: React.FC = () => {
             </button>
             <button
               onClick={() => setCurrentPage(totalPages)}
-              disabled={currentPage >= totalPages}
+              disabled={safePage >= totalPages}
               className="p-1.5 rounded-lg border border-[#ded3be] bg-white text-stone-700 hover:bg-stone-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
               title="Last Page"
             >
@@ -785,6 +788,9 @@ export const Expenses: React.FC = () => {
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold text-slate-800 focus:outline-none focus:border-brand-500"
                 >
                   <option value="">-- Select Category --</option>
+                  {editExpenseForm.category && !allCategories.some(c => c.toUpperCase() === editExpenseForm.category.toUpperCase()) && (
+                    <option value={editExpenseForm.category}>{editExpenseForm.category}</option>
+                  )}
                   {allCategories.map(cat => (
                     <option key={cat} value={cat}>{cat}</option>
                   ))}
@@ -842,15 +848,24 @@ export const Expenses: React.FC = () => {
                 <input
                   type="number"
                   step="any"
+                  min="0.01"
                   required
                   value={formData.amount}
                   onChange={(e) => {
                     const v = e.target.value;
-                    setFormData({
-                      ...formData,
-                      amount: v,
-                      voucherType: parseFloat(v) < 0 ? 'CR' : formData.voucherType
-                    });
+                    if (v.trim().startsWith('-')) {
+                      const positive = v.replace(/^-+/, '');
+                      setFormData({
+                        ...formData,
+                        amount: positive,
+                        voucherType: 'CR'
+                      });
+                    } else {
+                      setFormData({
+                        ...formData,
+                        amount: v
+                      });
+                    }
                   }}
                   placeholder="Enter amount (e.g. 500)"
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold text-slate-900 focus:outline-none focus:border-brand-500 font-mono"
@@ -1088,6 +1103,9 @@ export const Expenses: React.FC = () => {
                   onChange={(e) => setEditExpenseForm({ ...editExpenseForm, category: e.target.value })}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none focus:border-amber-600"
                 >
+                  {editExpenseForm.category && !allCategories.some(c => c.toUpperCase() === editExpenseForm.category.toUpperCase()) && (
+                    <option value={editExpenseForm.category}>{editExpenseForm.category}</option>
+                  )}
                   {allCategories.map(cat => (
                     <option key={cat} value={cat}>{cat}</option>
                   ))}
@@ -1145,6 +1163,7 @@ export const Expenses: React.FC = () => {
                 <input
                   type="number"
                   step="any"
+                  min="0.01"
                   required
                   value={editExpenseForm.amount}
                   onChange={(e) => {

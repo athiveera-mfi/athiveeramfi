@@ -18,8 +18,7 @@ import {
   ArrowUpDown
 } from 'lucide-react';
 import { api } from '../services/api';
-import { useBranch } from '../context/BranchContext';
-import { useAuth } from '../context/AuthContext';
+import { useBranch, useAuth } from '../context/appContexts';
 import { usePagePermission } from '../hooks/usePagePermission';
 import { BranchPermissionsMap, PermissionLevel } from '../types';
 import {
@@ -28,6 +27,7 @@ import {
   getDefaultBranchMapForRole,
   getPageCapabilities
 } from '../utils/permissions';
+import { GlassTableSkeleton } from '../components/GlassTableSkeleton';
 
 const extractId = (val: any): string => {
   if (!val) return '';
@@ -104,6 +104,7 @@ export const Staff: React.FC = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['usersDirectory'] });
       queryClient.invalidateQueries({ queryKey: ['staffList'] });
+      queryClient.invalidateQueries({ queryKey: ['staffUsersList'] });
       setIsCreateOpen(false);
       setCreateForm({ username: '', password: '', name: '', role: 'COLLECTION_STAFF', branchId: '', phone: '', collectionsViewMode: 'MODERN' });
     },
@@ -117,6 +118,7 @@ export const Staff: React.FC = () => {
     onSuccess: (_res, variables) => {
       queryClient.invalidateQueries({ queryKey: ['usersDirectory'] });
       queryClient.invalidateQueries({ queryKey: ['staffList'] });
+      queryClient.invalidateQueries({ queryKey: ['staffUsersList'] });
       if (currentUserId && String(variables.id) === String(currentUserId)) {
         if (variables.data?.collectionsViewMode) {
           updateUserLocally({ collectionsViewMode: variables.data.collectionsViewMode });
@@ -136,6 +138,7 @@ export const Staff: React.FC = () => {
     onSuccess: (_res, variables) => {
       queryClient.invalidateQueries({ queryKey: ['usersDirectory'] });
       queryClient.invalidateQueries({ queryKey: ['staffList'] });
+      queryClient.invalidateQueries({ queryKey: ['staffUsersList'] });
       if (currentUserId && String(variables.id) === String(currentUserId)) {
         updateUserLocally({ collectionsViewMode: variables.mode });
         refreshUser();
@@ -151,6 +154,7 @@ export const Staff: React.FC = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['usersDirectory'] });
       queryClient.invalidateQueries({ queryKey: ['staffList'] });
+      queryClient.invalidateQueries({ queryKey: ['staffUsersList'] });
     },
     onError: (err: any) => {
       alert(err.message || 'Failed to delete user account');
@@ -159,7 +163,13 @@ export const Staff: React.FC = () => {
 
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!createForm.username || !createForm.password || !createForm.name) return;
+    const cleanUsername = createForm.username.trim().toLowerCase();
+    const cleanName = createForm.name.trim();
+    if (!cleanUsername || /\s/.test(cleanUsername)) {
+      alert('Please enter a valid username without spaces.');
+      return;
+    }
+    if (!createForm.password || !cleanName) return;
     const effectiveBranchId = isAdmin
       ? (createForm.role === 'MAIN_ADMIN' ? null : createForm.branchId)
       : myBranchId;
@@ -167,7 +177,13 @@ export const Staff: React.FC = () => {
       alert('Please select a branch for this staff account.');
       return;
     }
-    createUserMutation.mutate({ ...createForm, branchId: effectiveBranchId });
+    createUserMutation.mutate({
+      ...createForm,
+      username: cleanUsername,
+      name: cleanName,
+      phone: createForm.phone.trim(),
+      branchId: effectiveBranchId
+    });
   };
 
   const handleOpenEdit = (user: any) => {
@@ -292,8 +308,12 @@ export const Staff: React.FC = () => {
       if (permissionsUser) {
         const curUserId = user?._id || (user as any)?.id;
         const targetUserId = permissionsUser._id || permissionsUser.id;
+        const targetUserBranch = extractId(permissionsUser.branchId) || extractId(permissionsUser.branch);
         const isCurrent = curUserId && targetUserId && String(curUserId) === String(targetUserId);
-        const isSameRole = applyToAllRole && user?.role === permissionsUser.role;
+        const isSameRole =
+          applyToAllRole &&
+          user?.role === permissionsUser.role &&
+          (!targetUserBranch || !myBranchId || targetUserBranch === myBranchId);
 
         if (isCurrent || isSameRole) {
           updateUserLocally({ branchPermissions: branchPermsMap, collectionsViewMode: permCollectionsViewMode });
@@ -302,6 +322,7 @@ export const Staff: React.FC = () => {
       }
       queryClient.invalidateQueries({ queryKey: ['usersDirectory'] });
       queryClient.invalidateQueries({ queryKey: ['users'] });
+      queryClient.invalidateQueries({ queryKey: ['staffUsersList'] });
       setPermissionsUser(null);
       alert(res?.message || 'Per-branch permissions updated successfully!');
     },
@@ -527,9 +548,7 @@ export const Staff: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-[#ece3d4] dark:divide-[#3d2719]">
               {isLoading ? (
-                <tr>
-                  <td colSpan={8} className="text-center py-10 text-stone-400 dark:text-stone-500 font-medium">Loading user accounts...</td>
-                </tr>
+                <GlassTableSkeleton rows={5} columns={8} />
               ) : sortedUsers.length > 0 ? (
                 sortedUsers.map((u: any) => {
                   const targetUserId = extractId(u._id || u.id);
@@ -771,7 +790,7 @@ export const Staff: React.FC = () => {
                       onClick={() => setCreateForm({ ...createForm, collectionsViewMode: mode })}
                       className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
                         createForm.collectionsViewMode === mode
-                          ? 'bg-[#251b14] text-amber-300 shadow-xs'
+                          ? 'bg-[#251b14] dark:bg-amber-600 text-amber-300 dark:!text-white border border-transparent dark:border-amber-400 shadow-xs'
                           : 'text-stone-600 dark:text-stone-300 hover:bg-white/60'
                       }`}
                     >
@@ -916,7 +935,7 @@ export const Staff: React.FC = () => {
                       onClick={() => setEditForm({ ...editForm, collectionsViewMode: mode })}
                       className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
                         editForm.collectionsViewMode === mode
-                          ? 'bg-[#251b14] text-amber-300 shadow-xs'
+                          ? 'bg-[#251b14] dark:bg-amber-600 text-amber-300 dark:!text-white border border-transparent dark:border-amber-400 shadow-xs'
                           : 'text-stone-600 dark:text-stone-300 hover:bg-white/60'
                       }`}
                     >
@@ -971,13 +990,13 @@ export const Staff: React.FC = () => {
           {
             value: 'EDIT',
             label: 'Edit',
-            hint: 'Edit Only (No Create/Del)',
+            hint: 'Create & Edit (No Delete)',
             activeCls: 'bg-sky-600 text-white border-sky-700'
           },
           {
             value: 'DELETE',
             label: 'Full / Del',
-            hint: 'Create, Edit & Delete',
+            hint: 'Full Access (Incl. Delete)',
             activeCls: 'bg-emerald-600 text-white border-emerald-700'
           }
         ];
@@ -993,7 +1012,7 @@ export const Staff: React.FC = () => {
                     <span>Branch & Action Permissions: {permissionsUser.name}</span>
                   </h3>
                   <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-1">
-                    Configure per-branch page access separately for each branch: <strong>View</strong> = Read-Only, <strong>Edit</strong> = Edit existing records only, <strong>Full / Del</strong> = Create, Edit & Delete (like Admin).
+                    Configure per-branch page access separately for each branch: <strong>View</strong> = Read-Only, <strong>Edit</strong> = Create &amp; edit records, <strong>Full / Del</strong> = Full access including delete &amp; approvals.
                   </p>
                   <div className="flex flex-wrap items-center gap-2 mt-2">
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60">
@@ -1034,7 +1053,7 @@ export const Staff: React.FC = () => {
                       onClick={() => setActivePermBranchId(bid)}
                       className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer ${
                         isActive
-                          ? 'bg-[#251b14] text-amber-300 border-amber-700 shadow-sm'
+                          ? 'bg-[#251b14] dark:bg-amber-600 text-amber-300 dark:!text-white border-amber-700 dark:border-amber-400 shadow-sm'
                           : 'bg-[#f6efe4] dark:bg-[#2c1c12] text-stone-700 dark:text-stone-300 border-[#ded3be] dark:border-[#442a1b] hover:bg-[#efe4d2]'
                       }`}
                     >

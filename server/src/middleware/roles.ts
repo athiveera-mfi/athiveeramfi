@@ -20,7 +20,7 @@ function buildPermissionDeniedMessage(pageKey: string, actual: PermissionLevel, 
     return `Forbidden: '${pageKey}' is Read-Only (VIEW) in this branch — editing and deleting are disabled`;
   }
   if (actual === 'EDIT' && required === 'DELETE') {
-    return `Forbidden: Creating or deleting in '${pageKey}' requires FULL / DELETE permission (you have EDIT-only access)`;
+    return `Forbidden: Deleting or full-restricted actions in '${pageKey}' requires FULL / DELETE permission (you have EDIT-only access)`;
   }
   return `Forbidden: Insufficient permission (${actual}) for '${pageKey}' (requires ${required})`;
 }

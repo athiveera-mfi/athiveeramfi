@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Lock, User, AlertCircle, ArrowRight, Eye, EyeOff, ShieldCheck, Loader2, WifiOff } from 'lucide-react';
 import { api, ApiError, isOfflineOrNetworkError } from '../services/api';
-import { useAuth } from '../context/AuthContext';
-import { isPwa } from '../utils/authStorage';
+import { useAuth } from '../context/appContexts';
+import { isMobilePwa, isPwa } from '../utils/authStorage';
 import { saveOfflineAuthCredential, verifyOfflineLogin } from '../utils/offlineDb';
 
 export const Login: React.FC = () => {
@@ -14,7 +14,8 @@ export const Login: React.FC = () => {
   const [error, setError] = useState('');
   const { login, user, token, loading: authLoading, isOnline } = useAuth();
   const navigate = useNavigate();
-  const isPwaApp = isPwa();
+  const isStandalonePwa = isPwa();
+  const isPwaApp = isMobilePwa();
 
   useEffect(() => {
     if (!authLoading && token && user) {
@@ -129,8 +130,8 @@ export const Login: React.FC = () => {
 
         {/* Brand Header with Logo */}
         <div className="text-center space-y-3 relative z-10">
-          <div className="inline-flex p-3.5 rounded-2xl bg-[#261d17]/80 border border-amber-700/30 shadow-xl shadow-amber-950/40 mx-auto">
-            <img src="/logo.png" alt="Athiveera Logo" className="h-16 w-auto object-contain drop-shadow" />
+          <div className="inline-flex items-center justify-center px-1.5 py-1 rounded-2xl bg-[#fffffe] border-[1.5px] border-amber-600/55 shadow-xl shadow-amber-950/40 mx-auto overflow-hidden">
+            <img src="/logo.png" alt="Athiveera Logo" className="h-14 w-auto object-contain" />
           </div>
           <div>
             <h1 className="text-2xl font-black text-amber-50 tracking-tight">Athiveera Microfinance</h1>
@@ -223,8 +224,10 @@ export const Login: React.FC = () => {
           <p className="text-[11px] text-amber-200/60 flex items-center justify-center gap-1.5 font-medium">
             <ShieldCheck className="w-3.5 h-3.5 text-amber-400 shrink-0" />
             {isPwaApp
-              ? 'PWA App Mode: 3-Day Persistent Session'
-              : 'Web Browser: 6h Session (Auto-Logout on Tab Close)'}
+              ? 'Mobile PWA Mode: 5-Day Persistent Session'
+              : isStandalonePwa
+                ? 'Desktop PWA Mode: 6h Session (Auto-Logout on Window Close)'
+                : 'Web Browser: 6h Session (Auto-Logout on Tab Close)'}
           </p>
           <p className="text-[10px] text-amber-200/40">
             Athiveera MFI Core Banking • Authorized Access Only

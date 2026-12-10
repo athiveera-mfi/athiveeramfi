@@ -39,13 +39,17 @@ export interface ILoanTier extends Document {
 export function expandSlabsToSchedule(slabs: IAmortizationSlab[]): IWeekAmortization[] {
   const schedule: IWeekAmortization[] = [];
   for (const slab of slabs) {
+    const p = Number(slab.principal || 0);
+    const i = Number(slab.interest || 0);
+    const s = Number(slab.savings || 0);
+    const tot = slab.total !== undefined ? Number(slab.total) : p + i + s;
     for (let w = slab.fromWeek; w <= slab.toWeek; w++) {
       schedule.push({
         week: w,
-        principal: slab.principal,
-        interest: slab.interest,
-        savings: slab.savings,
-        total: slab.total
+        principal: p,
+        interest: i,
+        savings: s,
+        total: tot
       });
     }
   }

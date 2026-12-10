@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { 
   LayoutDashboard, 
   Users, 
@@ -21,19 +21,37 @@ import {
   Database,
   ChevronDown,
   ChevronRight,
-  X
+  X,
+  Gauge,
+  Repeat
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { useBranch } from '../context/BranchContext';
-import { useSidebar } from '../context/SidebarContext';
+import { useAuth, useBranch, useSidebar } from '../context/appContexts';
 import { hasPageAccess } from '../utils/permissions';
+import { getOutboxItems } from '../utils/offlineDb';
 
 export const Sidebar: React.FC = () => {
   const { user, logout } = useAuth();
   const { selectedBranchId } = useBranch();
   const { isCollapsed, toggleSidebar, isMobileOpen, closeMobile } = useSidebar();
-  const location = useLocation();
   const canSeePage = (key: string) => hasPageAccess(user, key, selectedBranchId);
+
+  const handleSafeLogout = async () => {
+    try {
+      const uid = String(user?._id || user?.id || '');
+      if (uid) {
+        const unsynced = await getOutboxItems(uid);
+        if (unsynced.length > 0) {
+          const ok = window.confirm(
+            `You have ${unsynced.length} unsynced offline collection${unsynced.length > 1 ? 's' : ''} queued on this device. Logging out clears your session while offline receipts remain stored locally for this user. Do you still want to log out?`
+          );
+          if (!ok) return;
+        }
+      }
+    } catch {
+      // ignore IndexedDB check errors during logout
+    }
+    logout();
+  };
 
   // Accordion state: expanded by default so finance, ledger, and master db are readily visible
 
@@ -78,12 +96,12 @@ export const Sidebar: React.FC = () => {
           <div className="flex items-center gap-2.5 min-w-0">
             <div
               onClick={isCollapsed ? toggleSidebar : undefined}
-              className={`h-9 w-9 flex items-center justify-center p-1 bg-[#251b14] rounded-xl border border-amber-800/40 shadow-inner shrink-0 ${
-                isCollapsed ? 'cursor-pointer hover:border-amber-500/60 transition' : ''
+              className={`h-9 w-9 flex items-center justify-center bg-[#fefefe] rounded-xl shadow-md shrink-0 overflow-hidden ${
+                isCollapsed ? 'cursor-pointer hover:ring-2 hover:ring-amber-500/60 transition' : ''
               }`}
               title={isCollapsed ? 'Click to expand sidebar' : 'Athiveera MFI'}
             >
-              <img src="/logo.png" alt="Athiveera Logo" className="h-7 w-auto object-contain" />
+              <img src="/icon-192.png" alt="Athiveera Logo" className="h-full w-full object-cover rounded-xl" />
             </div>
 
             {!isCollapsed && (
@@ -145,6 +163,12 @@ export const Sidebar: React.FC = () => {
                   {!isCollapsed && <span>Loans & Applications</span>}
                 </NavLink>
               )}
+              {(canSeePage('loans') || canSeePage('enquiries')) && (
+                <NavLink to="/reloans" onClick={handleNavClick} className={navItemClass} title="Reloan Eligible">
+                  <Repeat className="w-4 h-4 shrink-0" />
+                  {!isCollapsed && <span>Reloan Eligible</span>}
+                </NavLink>
+              )}
               {canSeePage('loan-tiers') && (
                 <NavLink to="/loan-tiers" onClick={handleNavClick} className={navItemClass} title="Loan Tiers & Slabs">
                   <Sliders className="w-4 h-4 shrink-0" />
@@ -155,6 +179,12 @@ export const Sidebar: React.FC = () => {
                 <NavLink to="/collections" onClick={handleNavClick} className={navItemClass} title="Collections">
                   <Coins className="w-4 h-4 shrink-0" />
                   {!isCollapsed && <span>Collections</span>}
+                </NavLink>
+              )}
+              {(canSeePage('collections') || canSeePage('cashbook') || canSeePage('expenses')) && (
+                <NavLink to="/km-tracker" onClick={handleNavClick} className={navItemClass} title="KM & Fuel Log">
+                  <Gauge className="w-4 h-4 shrink-0" />
+                  {!isCollapsed && <span>KM &amp; Fuel Log</span>}
                 </NavLink>
               )}
               {canSeePage('pending') && (
@@ -268,7 +298,7 @@ export const Sidebar: React.FC = () => {
                     </NavLink>
                   )}
                   {canSeePage('staff') && (
-                    <NavLink to="/users" onClick={handleNavClick} className={navItemClass} title="User Management">
+                    <NavLink to="/staff" onClick={handleNavClick} className={navItemClass} title="User Management">
                       <UserCheck className="w-4 h-4 shrink-0" />
                       {!isCollapsed && <span>User Management</span>}
                     </NavLink>
@@ -295,7 +325,7 @@ export const Sidebar: React.FC = () => {
                 </div>
               </div>
               <button
-                onClick={logout}
+                onClick={handleSafeLogout}
                 title="Log Out"
                 className="p-1.5 text-stone-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition cursor-pointer"
               >
@@ -311,7 +341,7 @@ export const Sidebar: React.FC = () => {
                 {user?.name?.charAt(0) || 'U'}
               </div>
               <button
-                onClick={logout}
+                onClick={handleSafeLogout}
                 title="Log Out"
                 className="p-1.5 text-stone-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition cursor-pointer"
               >

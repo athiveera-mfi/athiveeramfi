@@ -1,0 +1,43 @@
+/**
+ * Builds a MongoDB RegExp matching canonical loan numbers (e.g. ATH-PL-LN-106-ATH-PL-CUST-0347,
+ * VIGO-PP-LN-26-VIGO-PP-CUST-0042, or ...-2) whether the user searches in canonical form,
+ * short form (LN-106-C0347 / LN-74-C0279-2), or partial form (C0347 / LN-106-C03 / 106 / 0347).
+ */
+export function buildLoanNumberSearchRegex(rawSearch: string): RegExp {
+  const term = String(rawSearch || '').trim();
+  const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const patterns: string[] = [escapeRe(term)];
+
+  // Short loan account format: "LN-106-C0347", "LN-74-C0279-2", "106-C0347", "LN-106-C03"
+  const shortLoanMatch = term.match(/^(?:LN-)?(\d+)-C(\d*)(-[A-Z0-9]+)?$/i);
+  if (shortLoanMatch) {
+    const grp = shortLoanMatch[1];
+    const custDigits = shortLoanMatch[2] || '';
+    const suffix = shortLoanMatch[3] ? escapeRe(shortLoanMatch[3]) : '';
+    if (custDigits) {
+      if (custDigits.startsWith('0')) {
+        patterns.push(`-LN-${grp}-.*CUST-${custDigits}${suffix}${suffix ? '$' : ''}`);
+      } else {
+        const unpadded = custDigits.replace(/^0+/, '') || '0';
+        patterns.push(`-LN-${grp}-.*CUST-0*${unpadded}${suffix}(?:$|-)`);
+      }
+    } else {
+      patterns.push(`-LN-${grp}-.*CUST-`);
+    }
+  }
+
+  // Standalone customer shorthand token: "C0347", "C0279-2"
+  const shortCustMatch = term.match(/^C(\d{2,})(-[A-Z0-9]+)?$/i);
+  if (shortCustMatch) {
+    const custDigits = shortCustMatch[1];
+    const suffix = shortCustMatch[2] ? escapeRe(shortCustMatch[2]) : '';
+    if (custDigits.startsWith('0')) {
+      patterns.push(`CUST-${custDigits}${suffix}${suffix ? '$' : ''}`);
+    } else {
+      const unpadded = custDigits.replace(/^0+/, '') || '0';
+      patterns.push(`CUST-0*${unpadded}${suffix}(?:$|-)`);
+    }
+  }
+
+  return new RegExp(patterns.join('|'), 'i');
+}

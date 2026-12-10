@@ -1,11 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams, useParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { 
-  FileSpreadsheet, 
   Download, 
   Calendar, 
-  HandCoins, 
   AlertTriangle, 
   BookOpen, 
   TrendingUp, 
@@ -13,30 +11,26 @@ import {
   CalendarDays, 
   Coins, 
   FolderTree, 
-  Users, 
   Phone, 
   Check,
-  CheckCircle2, 
-  Clock, 
-  ArrowUpRight, 
-  Filter, 
   Wallet,
   Receipt,
-  ArrowRight,
   Search,
-  FileText,
   ArrowUpDown,
   ArrowUp,
   ArrowDown
 } from 'lucide-react';
 import { api, API_BASE } from '../services/api';
 import { authStorage } from '../utils/authStorage';
-import { useBranch } from '../context/BranchContext';
+import { useBranch } from '../context/appContexts';
+import { useScopedState } from '../hooks/useScopedState';
 import { GlassStatCardSkeleton } from '../components/GlassStatCardSkeleton';
+import { GlassTableSkeleton } from '../components/GlassTableSkeleton';
 import { getFirstOfMonthLocalDateString, getLocalDateString } from '../utils/dateUtils';
 import {
   ReportOperationalStrip,
   CollectionsDetailTable,
+  PendingCollectionsDetailTable,
   DisbursementsDetailTable,
   ExpensesDetailTable,
   WeeklyGroupsRegisterTable
@@ -45,6 +39,7 @@ import { SortableTh } from '../components/SortableTh';
 import { sortRowsByKey, SortDirection, SortState } from '../utils/tableSort';
 import { isMonthlyLoan } from '../utils/scheduleLabel';
 import { ShowFilterBar } from '../components/ShowFilterBar';
+import { matchesLoanNumberSearch } from '../utils/loanNumber';
 
 type ReportTab = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'PENDING_EMI' | 'PROFIT_LOSS';
 
@@ -76,6 +71,11 @@ interface DateRangeConfirmBarProps {
 
 const isIsoDateValid = (val: string) => /^\d{4}-\d{2}-\d{2}$/.test(val);
 
+const formatSignedInr = (val: number | undefined | null) => {
+  const num = Math.round(val || 0);
+  return `${num < 0 ? '-' : ''}₹${Math.abs(num).toLocaleString('en-IN')}`;
+};
+
 const DateRangeConfirmBar: React.FC<DateRangeConfirmBarProps> = ({
   startDate,
   endDate,
@@ -83,13 +83,9 @@ const DateRangeConfirmBar: React.FC<DateRangeConfirmBarProps> = ({
   toLabel = 'To Date:',
   onApply
 }) => {
-  const [draftStart, setDraftStart] = useState(startDate);
-  const [draftEnd, setDraftEnd] = useState(endDate);
-
-  useEffect(() => {
-    setDraftStart(startDate);
-    setDraftEnd(endDate);
-  }, [startDate, endDate]);
+  const dateRangeScope = `${startDate}|${endDate}`;
+  const [draftStart, setDraftStart] = useScopedState(startDate, dateRangeScope);
+  const [draftEnd, setDraftEnd] = useScopedState(endDate, dateRangeScope);
 
   const isDirty = draftStart !== startDate || draftEnd !== endDate;
   const isValid = isIsoDateValid(draftStart) && isIsoDateValid(draftEnd) && draftStart <= draftEnd;
@@ -101,7 +97,14 @@ const DateRangeConfirmBar: React.FC<DateRangeConfirmBarProps> = ({
   };
 
   return (
-    <div className="flex items-center gap-2 flex-wrap">
+    <div
+      className="flex items-center gap-2 flex-wrap"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+          commitIfValid();
+        }
+      }}
+    >
       <span className="text-xs font-bold text-stone-700">{fromLabel}</span>
       <input
         type="date"
@@ -145,24 +148,51 @@ export const Reports: React.FC = () => {
   const [searchParams] = useSearchParams();
   const urlDate = searchParams.get('date');
   const urlTab = searchParams.get('tab');
+  const urlFocus = searchParams.get('focus');
+  const urlStaffId = searchParams.get('staffId');
+  const urlMode = searchParams.get('mode');
+  const collectionsTableRef = useRef<HTMLDivElement | null>(null);
+  const pendingTableRef = useRef<HTMLDivElement | null>(null);
+  const initialDailyMode: 'LIVE' | 'OVERDUE' | 'ALL' =
+    urlMode === 'OVERDUE' || urlMode === 'ALL' ? urlMode : 'LIVE';
+  const validTabs: ReportTab[] = useMemo(() => ['DAILY', 'WEEKLY', 'MONTHLY', 'PENDING_EMI', 'PROFIT_LOSS'], []);
 
-  const validTabs: ReportTab[] = ['DAILY', 'WEEKLY', 'MONTHLY', 'PENDING_EMI', 'PROFIT_LOSS'];
-  
-  const resolveTab = (): ReportTab => {
-    if (subtab && pathToTab[subtab.toLowerCase()]) {
-      return pathToTab[subtab.toLowerCase()];
-    }
-    if (urlTab && validTabs.includes(urlTab as ReportTab)) {
-      return urlTab as ReportTab;
-    }
-    return 'DAILY';
-  };
+  const activeTab: ReportTab =
+    subtab && pathToTab[subtab.toLowerCase()]
+      ? pathToTab[subtab.toLowerCase()]
+      : urlTab && validTabs.includes(urlTab as ReportTab)
+        ? (urlTab as ReportTab)
+        : 'DAILY';
 
-  const [activeTab, setActiveTab] = useState<ReportTab>(resolveTab);
+  // Filters synced lazily when URL params change while keeping local interactive edits intact
+  const [dailyModeState, setDailyModeState] = useState<{ syncedUrl: string | null; value: 'LIVE' | 'OVERDUE' | 'ALL' }>({
+    syncedUrl: urlMode,
+    value: initialDailyMode
+  });
+  const dailyPendingMode: 'LIVE' | 'OVERDUE' | 'ALL' =
+    (urlMode === 'LIVE' || urlMode === 'OVERDUE' || urlMode === 'ALL') && dailyModeState.syncedUrl !== urlMode
+      ? urlMode
+      : dailyModeState.value;
+  const setDailyPendingMode = (nextMode: 'LIVE' | 'OVERDUE' | 'ALL') =>
+    setDailyModeState({ syncedUrl: urlMode, value: nextMode });
 
-  // Filters
-  const [selectedDate, setSelectedDate] = useState<string>(urlDate || getLocalDateString());
-  const [reportStaffFilter, setReportStaffFilter] = useState<string>('ALL');
+  const [selectedDateState, setSelectedDateState] = useState<{ syncedUrl: string | null; value: string }>(() => ({
+    syncedUrl: urlDate,
+    value: urlDate || getLocalDateString()
+  }));
+  const selectedDate =
+    urlDate && selectedDateState.syncedUrl !== urlDate ? urlDate : selectedDateState.value;
+  const setSelectedDate = (nextDate: string) =>
+    setSelectedDateState({ syncedUrl: urlDate, value: nextDate });
+
+  const [staffFilterState, setStaffFilterState] = useState<{ syncedUrl: string | null; value: string }>({
+    syncedUrl: urlStaffId,
+    value: urlStaffId || 'ALL'
+  });
+  const reportStaffFilter =
+    urlStaffId && staffFilterState.syncedUrl !== urlStaffId ? urlStaffId : staffFilterState.value;
+  const setReportStaffFilter = (nextStaff: string) =>
+    setStaffFilterState({ syncedUrl: urlStaffId, value: nextStaff });
 
   const { data: staffUsersData } = useQuery({
     queryKey: ['staffUsersList', selectedBranchId],
@@ -171,28 +201,26 @@ export const Reports: React.FC = () => {
   });
 
   useEffect(() => {
-    if (urlDate) {
-      setSelectedDate(urlDate);
-    }
-    if (subtab && pathToTab[subtab.toLowerCase()]) {
-      setActiveTab(pathToTab[subtab.toLowerCase()]);
-    } else if (urlTab && validTabs.includes(urlTab as ReportTab)) {
-      setActiveTab(urlTab as ReportTab);
-    } else if (!subtab) {
+    if (!subtab) {
       navigate('/reports/daily', { replace: true });
     }
-  }, [subtab, urlDate, urlTab, navigate]);
+  }, [subtab, navigate]);
 
   const handleTabChange = (tab: ReportTab) => {
-    setActiveTab(tab);
-    const searchStr = searchParams.toString();
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('tab');
+    if (tab !== 'DAILY') {
+      nextParams.delete('date');
+    }
+    const searchStr = nextParams.toString();
     navigate(`${tabToPath[tab]}${searchStr ? `?${searchStr}` : ''}`);
   };
   const [isDateRangeMode, setIsDateRangeMode] = useState<boolean>(false);
   const [startDate, setStartDate] = useState<string>(() => getFirstOfMonthLocalDateString());
   const [endDate, setEndDate] = useState<string>(() => getLocalDateString());
-  const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
-  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
+  const [selectedMonth, setSelectedMonth] = useState<number>(() => new Date().getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
+  const [baseYear] = useState<number>(() => new Date().getFullYear());
   const [pendingDayFilter, setPendingDayFilter] = useState<string>('ALL');
   const [pendingIsRangeMode, setPendingIsRangeMode] = useState<boolean>(false);
   const [pendingStartDate, setPendingStartDate] = useState<string>(() => getFirstOfMonthLocalDateString());
@@ -267,8 +295,13 @@ export const Reports: React.FC = () => {
         }
       }
 
+      const headers: Record<string, string> = {
+        'X-Branch-Id': selectedBranchId || 'ALL'
+      };
+      if (token) headers.Authorization = `Bearer ${token}`;
+
       const res = await fetch(`${API_BASE}/reports/${endpoint}?${searchParams.toString()}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
+        headers
       });
 
       if (!res.ok) {
@@ -303,13 +336,24 @@ export const Reports: React.FC = () => {
 
   // Queries for each report type
   const { data: dailyData, isLoading: isDailyLoading } = useQuery({
-    queryKey: ['reportDaily', selectedBranchId, isDateRangeMode ? `${startDate}_${endDate}` : selectedDate, reportStaffFilter],
+    queryKey: ['reportDaily', selectedBranchId, isDateRangeMode ? `${startDate}_${endDate}` : selectedDate, reportStaffFilter, dailyPendingMode],
     queryFn: () => isDateRangeMode
-      ? api.getDailyReport({ branchId: selectedBranchId, startDate, endDate, staffId: staffParam })
-      : api.getDailyReport({ branchId: selectedBranchId, date: selectedDate, staffId: staffParam }),
+      ? api.getDailyReport({ branchId: selectedBranchId, startDate, endDate, staffId: staffParam, mode: dailyPendingMode })
+      : api.getDailyReport({ branchId: selectedBranchId, date: selectedDate, staffId: staffParam, mode: dailyPendingMode }),
     enabled: activeTab === 'DAILY',
     staleTime: 60 * 1000
   });
+
+  useEffect(() => {
+    if (activeTab !== 'DAILY' || isDailyLoading || !urlFocus) return;
+    const targetRef = urlFocus === 'pending' ? pendingTableRef.current : urlFocus === 'collections' ? collectionsTableRef.current : null;
+    if (targetRef) {
+      const timer = window.setTimeout(() => {
+        targetRef.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+      return () => window.clearTimeout(timer);
+    }
+  }, [activeTab, isDailyLoading, urlFocus, dailyData]);
 
   const { data: weeklyData, isLoading: isWeeklyLoading } = useQuery({
     queryKey: ['reportWeekly', selectedBranchId, reportStaffFilter],
@@ -390,7 +434,7 @@ export const Reports: React.FC = () => {
           onClick={() => handleTabChange('DAILY')}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
             activeTab === 'DAILY'
-              ? 'bg-[#251b14] text-amber-300 border border-amber-800/60 shadow-xs'
+              ? 'bg-[#251b14] dark:bg-amber-600 text-amber-300 dark:!text-white border border-amber-800/60 dark:border-amber-400 shadow-xs'
               : 'bg-white border border-[#ded3be] text-stone-600 hover:bg-[#faf6ee]'
           }`}
         >
@@ -402,7 +446,7 @@ export const Reports: React.FC = () => {
           onClick={() => handleTabChange('WEEKLY')}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
             activeTab === 'WEEKLY'
-              ? 'bg-[#251b14] text-amber-300 border border-amber-800/60 shadow-xs'
+              ? 'bg-[#251b14] dark:bg-amber-600 text-amber-300 dark:!text-white border border-amber-800/60 dark:border-amber-400 shadow-xs'
               : 'bg-white border border-[#ded3be] text-stone-600 hover:bg-[#faf6ee]'
           }`}
         >
@@ -414,7 +458,7 @@ export const Reports: React.FC = () => {
           onClick={() => handleTabChange('MONTHLY')}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
             activeTab === 'MONTHLY'
-              ? 'bg-[#251b14] text-amber-300 border border-amber-800/60 shadow-xs'
+              ? 'bg-[#251b14] dark:bg-amber-600 text-amber-300 dark:!text-white border border-amber-800/60 dark:border-amber-400 shadow-xs'
               : 'bg-white border border-[#ded3be] text-stone-600 hover:bg-[#faf6ee]'
           }`}
         >
@@ -426,7 +470,7 @@ export const Reports: React.FC = () => {
           onClick={() => handleTabChange('PENDING_EMI')}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
             activeTab === 'PENDING_EMI'
-              ? 'bg-[#251b14] text-amber-300 border border-amber-800/60 shadow-xs'
+              ? 'bg-[#251b14] dark:bg-amber-600 text-amber-300 dark:!text-white border border-amber-800/60 dark:border-amber-400 shadow-xs'
               : 'bg-white border border-[#ded3be] text-stone-600 hover:bg-[#faf6ee]'
           }`}
         >
@@ -438,7 +482,7 @@ export const Reports: React.FC = () => {
           onClick={() => handleTabChange('PROFIT_LOSS')}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
             activeTab === 'PROFIT_LOSS'
-              ? 'bg-[#251b14] text-amber-300 border border-amber-800/60 shadow-xs'
+              ? 'bg-[#251b14] dark:bg-amber-600 text-amber-300 dark:!text-white border border-amber-800/60 dark:border-amber-400 shadow-xs'
               : 'bg-white border border-[#ded3be] text-stone-600 hover:bg-[#faf6ee]'
           }`}
         >
@@ -458,6 +502,7 @@ export const Reports: React.FC = () => {
               <ShowFilterBar
                 staffList={staffUsersData?.users || []}
                 staffValue={reportStaffFilter}
+                staffAllLabel="All Staff / Collectors"
                 onStaffChange={(val) => { setReportStaffFilter(val); setPnlPage(1); }}
               />
 
@@ -468,7 +513,7 @@ export const Reports: React.FC = () => {
                   onClick={() => setIsDateRangeMode(false)}
                   className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
                     !isDateRangeMode
-                      ? 'bg-[#251b14] text-amber-300 shadow-xs'
+                      ? 'bg-[#251b14] dark:bg-amber-600 text-amber-300 dark:!text-white border border-transparent dark:border-amber-400 shadow-xs'
                       : 'text-stone-700 hover:text-stone-900'
                   }`}
                 >
@@ -479,7 +524,7 @@ export const Reports: React.FC = () => {
                   onClick={() => setIsDateRangeMode(true)}
                   className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
                     isDateRangeMode
-                      ? 'bg-[#251b14] text-amber-300 shadow-xs'
+                      ? 'bg-[#251b14] dark:bg-amber-600 text-amber-300 dark:!text-white border border-transparent dark:border-amber-400 shadow-xs'
                       : 'text-stone-700 hover:text-stone-900'
                   }`}
                 >
@@ -511,8 +556,8 @@ export const Reports: React.FC = () => {
 
             <button
               onClick={() => isDateRangeMode
-                ? handleExport('daily/export', { startDate, endDate }, `report_${startDate}_to_${endDate}`)
-                : handleExport('daily/export', { date: selectedDate }, `daily_report_${selectedDate}`)
+                ? handleExport('daily/export', { startDate, endDate, mode: dailyPendingMode }, `report_${startDate}_to_${endDate}`)
+                : handleExport('daily/export', { date: selectedDate, mode: dailyPendingMode }, `daily_report_${selectedDate}`)
               }
               disabled={!!exportLoading}
               className="inline-flex items-center gap-2 px-4 py-2 bg-[#251b14] hover:bg-[#34271e] text-amber-300 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-50"
@@ -533,10 +578,10 @@ export const Reports: React.FC = () => {
             {isDailyLoading ? (
               <>
                 <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                  <GlassStatCardSkeleton count={5} />
+                  <GlassStatCardSkeleton count={5} variant="compact" />
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                  <GlassStatCardSkeleton count={5} />
+                  <GlassStatCardSkeleton count={5} variant="compact" />
                 </div>
               </>
             ) : (
@@ -652,7 +697,11 @@ export const Reports: React.FC = () => {
             )}
           </div>
 
-          {!isDailyLoading && (
+          {isDailyLoading ? (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <GlassStatCardSkeleton count={4} variant="strip" />
+            </div>
+          ) : (
             <ReportOperationalStrip
               totalCash={dailyData?.summary?.totalCash}
               totalDigital={dailyData?.summary?.totalDigital}
@@ -665,12 +714,28 @@ export const Reports: React.FC = () => {
           )}
 
           {/* Collections Received Table */}
-          <CollectionsDetailTable
-            payments={dailyData?.payments || []}
-            isLoading={isDailyLoading}
-            showDate={isDateRangeMode}
-            showBranch={!selectedBranchId}
-          />
+          <div ref={collectionsTableRef}>
+            <CollectionsDetailTable
+              payments={dailyData?.payments || []}
+              isLoading={isDailyLoading}
+              showDate={isDateRangeMode}
+              showBranch={!selectedBranchId}
+            />
+          </div>
+
+          {/* Pending Collections Table (Scheduled route dues still unpaid on selected date) */}
+          {!isDateRangeMode && (
+            <div ref={pendingTableRef}>
+              <PendingCollectionsDetailTable
+                pendingCollections={dailyData?.pendingCollections || []}
+                isLoading={isDailyLoading}
+                showBranch={!selectedBranchId}
+                title={`Pending Collections (${selectedDate.split('-').reverse().join('/')})`}
+                modeFilter={dailyPendingMode}
+                onModeChange={setDailyPendingMode}
+              />
+            </div>
+          )}
 
           {/* Loans Disbursed Table */}
           <DisbursementsDetailTable
@@ -708,12 +773,13 @@ export const Reports: React.FC = () => {
               <ShowFilterBar
                 staffList={staffUsersData?.users || []}
                 staffValue={reportStaffFilter}
+                staffAllLabel="All Staff / Collectors"
                 onStaffChange={(val) => { setReportStaffFilter(val); setPnlPage(1); }}
               />
             </div>
 
             <button
-              onClick={() => handleExport('weekly/export')}
+              onClick={() => handleExport('weekly/export', {}, 'weekly_report')}
               disabled={exportLoading === 'weekly/export'}
               className="inline-flex items-center gap-2 px-4 py-2 bg-[#251b14] hover:bg-[#34271e] text-amber-300 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-50"
             >
@@ -727,10 +793,10 @@ export const Reports: React.FC = () => {
             {isWeeklyLoading ? (
               <>
                 <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                  <GlassStatCardSkeleton count={5} />
+                  <GlassStatCardSkeleton count={5} variant="compact" />
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                  <GlassStatCardSkeleton count={5} />
+                  <GlassStatCardSkeleton count={5} variant="compact" />
                 </div>
               </>
             ) : (
@@ -743,7 +809,7 @@ export const Reports: React.FC = () => {
                   ₹{(weeklyData?.summary?.expectedDue ?? weeklyData?.summary?.weeklyExpected ?? 0).toLocaleString('en-IN')}
                 </p>
                 <span className="text-[10px] text-stone-500 font-medium block mt-0.5">
-                  {weeklyData?.summary?.totalScheduledGroups || 0} Groups • {weeklyData?.summary?.totalActiveBorrowers || 0} Borrowers
+                  {weeklyData?.summary?.totalScheduledGroups || 0} Groups • {weeklyData?.summary?.totalActiveBorrowers || 0} Customers
                 </span>
               </div>
 
@@ -844,7 +910,11 @@ export const Reports: React.FC = () => {
         )}
       </div>
 
-          {!isWeeklyLoading && (
+          {isWeeklyLoading ? (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <GlassStatCardSkeleton count={4} variant="strip" />
+            </div>
+          ) : (
             <ReportOperationalStrip
               totalCash={weeklyData?.summary?.totalCash}
               totalDigital={weeklyData?.summary?.totalDigital}
@@ -870,7 +940,7 @@ export const Reports: React.FC = () => {
                   <tr>
                     <SortableTh label="Route Day" sortKey="day" sortState={reportSorts.weeklyDays || null} onSort={(k, d) => toggleReportSort('weeklyDays', k, d)} />
                     <SortableTh label="Groups" sortKey="groupsCount" sortState={reportSorts.weeklyDays || null} onSort={(k, d) => toggleReportSort('weeklyDays', k, d)} align="right" defaultDir="desc" />
-                    <SortableTh label="Borrowers" sortKey="borrowersCount" sortState={reportSorts.weeklyDays || null} onSort={(k, d) => toggleReportSort('weeklyDays', k, d)} align="right" defaultDir="desc" />
+                    <SortableTh label="Customers" sortKey="borrowersCount" sortState={reportSorts.weeklyDays || null} onSort={(k, d) => toggleReportSort('weeklyDays', k, d)} align="right" defaultDir="desc" />
                     <SortableTh label="Expected Target (₹)" sortKey="expected" sortState={reportSorts.weeklyDays || null} onSort={(k, d) => toggleReportSort('weeklyDays', k, d)} align="right" defaultDir="desc" />
                     <SortableTh label="On-Route (₹)" sortKey="routeCollected" sortState={reportSorts.weeklyDays || null} onSort={(k, d) => toggleReportSort('weeklyDays', k, d)} align="right" defaultDir="desc" />
                     <SortableTh label="Recovery (₹)" sortKey="offRouteCollected" sortState={reportSorts.weeklyDays || null} onSort={(k, d) => toggleReportSort('weeklyDays', k, d)} align="right" defaultDir="desc" />
@@ -883,7 +953,7 @@ export const Reports: React.FC = () => {
                 </thead>
                 <tbody className="divide-y divide-[#ece3d4]">
                   {isWeeklyLoading ? (
-                    <tr><td colSpan={11} className="text-center py-8 text-stone-400">Loading weekly routes...</td></tr>
+                    <GlassTableSkeleton rows={6} columns={11} hasActionColumn={false} />
                   ) : sortRowsByKey(weeklyData?.days || [], reportSorts.weeklyDays || null, {
                     day: (d: any) => d.dateKey || d.day || '',
                     groupsCount: (d: any) => Number(d.groupsCount || 0),
@@ -997,6 +1067,7 @@ export const Reports: React.FC = () => {
               <ShowFilterBar
                 staffList={staffUsersData?.users || []}
                 staffValue={reportStaffFilter}
+                staffAllLabel="All Staff / Collectors"
                 onStaffChange={(val) => { setReportStaffFilter(val); setPnlPage(1); }}
               />
               <span className="text-xs font-bold text-stone-700">Select Month &amp; Year:</span>
@@ -1014,7 +1085,13 @@ export const Reports: React.FC = () => {
                 onChange={(e) => setSelectedYear(Number(e.target.value))}
                 className="px-3 py-1.5 bg-white border border-[#ded3be] rounded-xl text-xs font-bold text-stone-900 focus:outline-none focus:border-amber-600 cursor-pointer shadow-2xs"
               >
-                {[2025, 2026, 2027].map((y) => (
+                {Array.from(new Set([
+                  baseYear - 2,
+                  baseYear - 1,
+                  baseYear,
+                  baseYear + 1,
+                  selectedYear
+                ])).sort((a, b) => a - b).map((y) => (
                   <option key={y} value={y}>{y}</option>
                 ))}
               </select>
@@ -1035,10 +1112,10 @@ export const Reports: React.FC = () => {
             {isMonthlyLoading ? (
               <>
                 <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                  <GlassStatCardSkeleton count={5} />
+                  <GlassStatCardSkeleton count={5} variant="compact" />
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                  <GlassStatCardSkeleton count={5} />
+                  <GlassStatCardSkeleton count={5} variant="compact" />
                 </div>
               </>
             ) : (
@@ -1152,7 +1229,11 @@ export const Reports: React.FC = () => {
         )}
       </div>
 
-          {!isMonthlyLoading && (
+          {isMonthlyLoading ? (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <GlassStatCardSkeleton count={4} variant="strip" />
+            </div>
+          ) : (
             <ReportOperationalStrip
               totalCash={monthlyData?.summary?.totalCash}
               totalDigital={monthlyData?.summary?.totalDigital}
@@ -1190,7 +1271,7 @@ export const Reports: React.FC = () => {
                 </thead>
                 <tbody className="divide-y divide-[#ece3d4]">
                   {isMonthlyLoading ? (
-                    <tr><td colSpan={9} className="text-center py-8 text-stone-400">Loading day-by-day summary...</td></tr>
+                    <GlassTableSkeleton rows={6} columns={9} hasActionColumn={false} />
                   ) : monthlyData?.dailyBreakdown?.length > 0 ? (
                     sortRowsByKey(monthlyData.dailyBreakdown, reportSorts.monthlyDays || null, {
                       dateKey: (d: any) => d.dateKey || '',
@@ -1273,6 +1354,7 @@ export const Reports: React.FC = () => {
               <ShowFilterBar
                 staffList={staffUsersData?.users || []}
                 staffValue={reportStaffFilter}
+                staffAllLabel="All Staff / Collectors"
                 onStaffChange={(val) => { setReportStaffFilter(val); setPnlPage(1); }}
               />
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -1283,7 +1365,7 @@ export const Reports: React.FC = () => {
                     onClick={() => setPendingDayFilter(d)}
                     className={`px-2.5 py-1 rounded-xl text-xs font-bold transition cursor-pointer ${
                       pendingDayFilter === d
-                        ? 'bg-[#251b14] text-amber-300 border border-amber-800/60 shadow-xs'
+                        ? 'bg-[#251b14] dark:bg-amber-600 text-amber-300 dark:!text-white border border-amber-800/60 dark:border-amber-400 shadow-xs'
                         : 'bg-white border border-[#ded3be] text-stone-600 hover:bg-[#faf6ee]'
                     }`}
                   >
@@ -1299,7 +1381,7 @@ export const Reports: React.FC = () => {
                   onClick={() => setPendingIsRangeMode(false)}
                   className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
                     !pendingIsRangeMode
-                      ? 'bg-[#251b14] text-amber-300 shadow-xs'
+                      ? 'bg-[#251b14] dark:bg-amber-600 text-amber-300 dark:!text-white border border-transparent dark:border-amber-400 shadow-xs'
                       : 'text-stone-700 hover:text-stone-900'
                   }`}
                 >
@@ -1310,7 +1392,7 @@ export const Reports: React.FC = () => {
                   onClick={() => setPendingIsRangeMode(true)}
                   className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
                     pendingIsRangeMode
-                      ? 'bg-[#251b14] text-amber-300 shadow-xs'
+                      ? 'bg-[#251b14] dark:bg-amber-600 text-amber-300 dark:!text-white border border-transparent dark:border-amber-400 shadow-xs'
                       : 'text-stone-700 hover:text-stone-900'
                   }`}
                 >
@@ -1337,7 +1419,7 @@ export const Reports: React.FC = () => {
                 collectionDay: pendingDayFilter !== 'ALL' ? pendingDayFilter : undefined,
                 startDate: pendingIsRangeMode ? pendingStartDate : undefined,
                 endDate: pendingIsRangeMode ? pendingEndDate : undefined
-              })}
+              }, 'pending_emi_report')}
               disabled={exportLoading === 'pending-emi/export'}
               className="inline-flex items-center gap-2 px-4 py-2 bg-[#251b14] hover:bg-[#34271e] text-amber-300 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer whitespace-nowrap"
             >
@@ -1349,11 +1431,11 @@ export const Reports: React.FC = () => {
           {/* Pending KPI Cards */}
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             {isPendingLoading ? (
-              <GlassStatCardSkeleton count={3} />
+              <GlassStatCardSkeleton count={3} variant="metric" />
             ) : (
               <>
                 <div className="glass-card p-4 rounded-2xl">
-                  <p className="text-[10px] font-bold text-stone-500 uppercase tracking-wider">Delinquent Borrowers</p>
+                  <p className="text-[10px] font-bold text-stone-500 uppercase tracking-wider">Delinquent Customers</p>
                   <p className="text-xl font-black text-rose-700 mt-0.5">
                     {pendingData?.summary?.totalBorrowers || 0} Accounts
                   </p>
@@ -1371,7 +1453,7 @@ export const Reports: React.FC = () => {
                 <div className="glass-card p-4 rounded-2xl">
                   <p className="text-[10px] font-bold text-stone-500 uppercase tracking-wider">High Risk Delinquency (&ge;3 Weeks)</p>
                   <p className="text-xl font-black text-amber-950 mt-0.5">
-                    {pendingData?.summary?.highRiskCount || 0} Borrowers
+                    {pendingData?.summary?.highRiskCount || 0} Customers
                   </p>
                   <span className="text-[10px] text-amber-900 font-semibold">Immediate escalation required</span>
                 </div>
@@ -1383,14 +1465,14 @@ export const Reports: React.FC = () => {
           <div className="glass-card rounded-2xl overflow-hidden">
             <div className="p-4 bg-[#f6f0e4] border-b border-[#ded3be]">
               <h3 className="text-sm font-black text-stone-900">
-                Overdue & Delinquent Borrower Register ({pendingData?.pendingList?.length || 0})
+                Overdue & Delinquent Customer Register ({pendingData?.pendingList?.length || 0})
               </h3>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#fbf7f0] text-amber-950 font-bold uppercase tracking-wider border-b border-[#ded3be]">
                   <tr>
-                    <SortableTh label="Borrower & Phone" sortKey="customerName" sortState={reportSorts.pendingEmi || null} onSort={(k, d) => toggleReportSort('pendingEmi', k, d)} />
+                    <SortableTh label="Customer & Phone" sortKey="customerName" sortState={reportSorts.pendingEmi || null} onSort={(k, d) => toggleReportSort('pendingEmi', k, d)} />
                     <SortableTh label="Nominee Phone" sortKey="nomineePhone" sortState={reportSorts.pendingEmi || null} onSort={(k, d) => toggleReportSort('pendingEmi', k, d)} />
                     <SortableTh label="Group & Day" sortKey="groupName" sortState={reportSorts.pendingEmi || null} onSort={(k, d) => toggleReportSort('pendingEmi', k, d)} />
                     <SortableTh label="Overdue Period" sortKey="overdueWeeks" sortState={reportSorts.pendingEmi || null} onSort={(k, d) => toggleReportSort('pendingEmi', k, d)} defaultDir="desc" />
@@ -1401,7 +1483,7 @@ export const Reports: React.FC = () => {
                 </thead>
                 <tbody className="divide-y divide-[#ece3d4]">
                   {isPendingLoading ? (
-                    <tr><td colSpan={7} className="text-center py-8 text-stone-400">Loading overdue follow-ups...</td></tr>
+                    <GlassTableSkeleton rows={6} columns={7} hasActionColumn={false} />
                   ) : pendingData?.pendingList?.length > 0 ? (
                     sortRowsByKey(pendingData.pendingList, reportSorts.pendingEmi || null, {
                       customerName: (p: any) => p.customerName || '',
@@ -1454,7 +1536,7 @@ export const Reports: React.FC = () => {
                       </tr>
                     ))
                   ) : (
-                    <tr><td colSpan={7} className="text-center py-8 text-stone-400">No overdue EMI borrowers found matching filter.</td></tr>
+                    <tr><td colSpan={7} className="text-center py-8 text-stone-400">No overdue EMI customers found matching filter.</td></tr>
                   )}
                 </tbody>
               </table>
@@ -1469,13 +1551,19 @@ export const Reports: React.FC = () => {
       {activeTab === 'PROFIT_LOSS' && (() => {
         // Calculate filtered PnL rows
         const filteredPnlRows = (plData?.pnlRows || []).filter((row: any) => {
-          if (plDayFilter !== 'ALL' && row.collectionDay !== plDayFilter) return false;
+          if (plDayFilter !== 'ALL') {
+            if (plDayFilter === 'MONTHLY') {
+              if (row.collectionDay !== 'MONTHLY' && !isMonthlyLoan(row)) return false;
+            } else if (row.collectionDay !== plDayFilter) {
+              return false;
+            }
+          }
           if (plSearch.trim()) {
             const q = plSearch.toLowerCase();
             return (
               row.customerName?.toLowerCase().includes(q) ||
               row.groupName?.toLowerCase().includes(q) ||
-              row.loanNo?.toLowerCase().includes(q) ||
+              matchesLoanNumberSearch(row.loanNo, q) ||
               String(row.groupCode || '').toLowerCase().includes(q) ||
               row.loanDate?.toLowerCase().includes(q)
             );
@@ -1761,7 +1849,7 @@ export const Reports: React.FC = () => {
             {/* P&L Top Cards */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {isPlLoading ? (
-                <GlassStatCardSkeleton count={4} />
+                <GlassStatCardSkeleton count={4} variant="metric" />
               ) : (
                 <>
                   <div className="glass-card p-4 rounded-2xl">
@@ -1785,11 +1873,11 @@ export const Reports: React.FC = () => {
                   <div className="glass-card p-4 rounded-2xl">
                     <p className="text-[10px] font-bold text-stone-500 dark:text-stone-300 uppercase tracking-wider">Net Operating Profit</p>
                     <p className={`text-xl font-black mt-0.5 ${(plData?.netProfit || 0) >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
-                      ₹{(plData?.netProfit || 0).toLocaleString('en-IN')}
+                      {formatSignedInr(plData?.netProfit)}
                     </p>
                     <span className="text-[10px] text-emerald-800 dark:text-emerald-300 font-bold">
                       {(plData?.summary?.badDebtCount || 0) > 0
-                        ? `After Bad Debt (${plData.summary.badDebtCount}): ₹${(plData.summary.netProfitAfterBadDebt || 0).toLocaleString('en-IN')}`
+                        ? `After Bad Debt (${plData.summary.badDebtCount}): ${formatSignedInr(plData.summary.netProfitAfterBadDebt)}`
                         : 'Surplus after all overheads'}
                     </span>
                   </div>
@@ -1861,7 +1949,7 @@ export const Reports: React.FC = () => {
                       <Search className="w-4 h-4 text-stone-500" />
                       <input
                         type="text"
-                        placeholder="Search by borrower name, group, date..."
+                        placeholder="Search by customer name, group, date..."
                         value={plSearch}
                         onChange={(e) => { setPlSearch(e.target.value); setPnlPage(1); }}
                         className="w-full px-3 py-1.5 bg-white border border-[#ded3be] rounded-xl text-xs font-medium text-stone-900 focus:outline-none focus:border-amber-600 shadow-2xs"
@@ -1885,6 +1973,7 @@ export const Reports: React.FC = () => {
                           <option value="FRIDAY">FRIDAY</option>
                           <option value="SATURDAY">SATURDAY</option>
                           <option value="SUNDAY">SUNDAY</option>
+                          <option value="MONTHLY">MONTHLY</option>
                         </select>
                       </div>
 
@@ -1970,7 +2059,7 @@ export const Reports: React.FC = () => {
                               type="button"
                               onClick={() => handlePnlSort('customerName')}
                               className="flex items-center gap-1 hover:text-amber-700 cursor-pointer w-full text-left font-bold"
-                              title="Sort by Borrower Name (Front/Reverse)"
+                              title="Sort by Customer Name (Front/Reverse)"
                             >
                               <span>Name</span>
                               {pnlSortCol === 'customerName' ? (
@@ -2135,7 +2224,14 @@ export const Reports: React.FC = () => {
                       </thead>
 
                       <tbody className="divide-y divide-[#ece3d4] bg-white dark:bg-[#23160e] font-mono text-[11px]">
-                        {visiblePnlRows.length === 0 ? (
+                        {isPlLoading ? (
+                          <GlassTableSkeleton
+                            rows={6}
+                            columns={11 + displayedWeeks.length * 4}
+                            density="compact"
+                            hasActionColumn={false}
+                          />
+                        ) : visiblePnlRows.length === 0 ? (
                           <tr>
                             <td colSpan={11 + displayedWeeks.length * 4} className="p-8 text-center text-stone-500 font-sans">
                               No loan records found matching the selected filter.

@@ -14,6 +14,7 @@ import { api } from '../services/api';
 import { usePagePermission } from '../hooks/usePagePermission';
 import { SortableTh } from '../components/SortableTh';
 import { useTableSort } from '../utils/tableSort';
+import { GlassTableSkeleton } from '../components/GlassTableSkeleton';
 
 interface SlabItem {
   fromWeek: number;
@@ -23,21 +24,6 @@ interface SlabItem {
   savings: number;
   total: number;
 }
-
-const DEFAULT_TIER_CODES = new Set([
-  'TIER_10K_17W',
-  'TIER_15K_25W',
-  'TIER_20K_32W',
-  'TIER_25K_42W',
-  'TIER_30K_52W',
-  'TIER_35K_60W',
-  'TIER_30K_40W_BIZ',
-  'MONTHLY_25K_12M',
-  'MONTHLY_30K_15M',
-  'MONTHLY_35K_15M',
-  'MONTHLY_40K_15M',
-  'MONTHLY_40K_12M'
-]);
 
 interface LoanTierItem {
   _id: string;
@@ -73,8 +59,8 @@ export const LoanTiers: React.FC = () => {
     name: '',
     category: 'REGULAR' as 'REGULAR' | 'SPECIAL',
     frequency: 'WEEKLY' as 'WEEKLY' | 'MONTHLY',
-    principal: 20000,
-    docCharges: 1200,
+    principal: 0,
+    docCharges: 0,
     sortOrder: 1,
     isActive: true,
     slabs: [] as SlabItem[]
@@ -121,19 +107,16 @@ export const LoanTiers: React.FC = () => {
   const handleOpenCreate = () => {
     setEditingTierId(null);
     setFormData({
-      code: 'TIER_CUSTOM',
-      name: 'Custom Loan Tier',
+      code: '',
+      name: '',
       category: 'REGULAR',
       frequency: 'WEEKLY',
-      principal: 20000,
-      docCharges: 1200,
+      principal: 0,
+      docCharges: 0,
       sortOrder: tiers.length + 1,
       isActive: true,
       slabs: [
-        { fromWeek: 1, toWeek: 10, principal: 625, interest: 185, savings: 40, total: 850 },
-        { fromWeek: 11, toWeek: 20, principal: 635, interest: 125, savings: 40, total: 800 },
-        { fromWeek: 21, toWeek: 30, principal: 640, interest: 70, savings: 40, total: 750 },
-        { fromWeek: 31, toWeek: 32, principal: 500, interest: 0, savings: 0, total: 500 }
+        { fromWeek: 1, toWeek: 1, principal: 0, interest: 0, savings: 0, total: 0 }
       ]
     });
     setIsModalOpen(true);
@@ -148,7 +131,7 @@ export const LoanTiers: React.FC = () => {
       frequency: tier.frequency,
       principal: tier.principal,
       docCharges: tier.docCharges,
-      sortOrder: tier.sortOrder || 1,
+      sortOrder: tier.sortOrder ?? 1,
       isActive: tier.isActive,
       slabs: (tier.slabs || []).map(s => ({ ...s }))
     });
@@ -169,7 +152,7 @@ export const LoanTiers: React.FC = () => {
 
   const handleAddSlab = () => {
     setFormData(prev => {
-      const isMon = prev.frequency ? prev.frequency === 'MONTHLY' : prev.code.toUpperCase().startsWith('MONTHLY');
+      const isMon = prev.frequency === 'MONTHLY';
       const last = prev.slabs[prev.slabs.length - 1];
       const nextFrom = last ? last.toWeek + 1 : 1;
       const nextTo = isMon ? nextFrom : nextFrom + 9;
@@ -177,7 +160,7 @@ export const LoanTiers: React.FC = () => {
         ...prev,
         slabs: [
           ...prev.slabs,
-          { fromWeek: nextFrom, toWeek: nextTo, principal: isMon ? 2000 : 600, interest: isMon ? 500 : 100, savings: 0, total: isMon ? 2500 : 700 }
+          { fromWeek: nextFrom, toWeek: nextTo, principal: 0, interest: 0, savings: 0, total: 0 }
         ]
       };
     });
@@ -252,7 +235,7 @@ export const LoanTiers: React.FC = () => {
     }
   };
 
-  const isFormMonthly = formData.frequency ? formData.frequency === 'MONTHLY' : formData.code.toUpperCase().startsWith('MONTHLY');
+  const isFormMonthly = formData.frequency === 'MONTHLY';
   const unitShort = isFormMonthly ? 'Mo' : 'Wk';
   const unitPlural = isFormMonthly ? 'Months' : 'Weeks';
 
@@ -263,7 +246,7 @@ export const LoanTiers: React.FC = () => {
     if (statusFilter === 'ACTIVE' && t.isActive === false) return false;
     if (statusFilter === 'INACTIVE' && t.isActive !== false) return false;
     if (filterTab === 'ALL') return true;
-    const isTierMonthly = t.frequency ? t.frequency === 'MONTHLY' : t.code.startsWith('MONTHLY');
+    const isTierMonthly = t.frequency === 'MONTHLY';
     if (filterTab === 'WEEKLY') return !isTierMonthly && t.category !== 'SPECIAL';
     if (filterTab === 'MONTHLY') return isTierMonthly;
     if (filterTab === 'SPECIAL') return t.category === 'SPECIAL';
@@ -326,7 +309,7 @@ export const LoanTiers: React.FC = () => {
               onClick={() => setFilterTab(tab.id as any)}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                 filterTab === tab.id
-                  ? 'bg-[#251b14] text-amber-300 shadow-xs'
+                  ? 'bg-[#251b14] dark:bg-amber-600 text-amber-300 dark:!text-white border border-amber-800/60 dark:border-amber-400 shadow-xs'
                   : 'bg-white text-stone-600 border border-[#ded3be] hover:bg-[#faf6ee]'
               }`}
             >
@@ -348,7 +331,7 @@ export const LoanTiers: React.FC = () => {
               className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
                 statusFilter === st.id
                   ? st.id === 'INACTIVE'
-                    ? 'bg-stone-800 text-stone-100 shadow-xs'
+                    ? 'bg-stone-800 dark:bg-stone-600 text-stone-100 dark:!text-white border border-stone-700 dark:border-stone-400 shadow-xs'
                     : 'bg-emerald-700 text-white shadow-xs'
                   : 'bg-white text-stone-600 border border-[#ded3be] hover:bg-[#faf6ee]'
               }`}
@@ -366,46 +349,30 @@ export const LoanTiers: React.FC = () => {
       {/* Tiers Table Container */}
       <div className="glass-card rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[920px] xl:min-w-0 xl:table-fixed text-left text-xs">
+          <table className="w-full min-w-[1040px] text-left text-xs">
             <thead className="bg-[#f6f0e4] text-amber-950 font-bold uppercase tracking-wider border-b border-[#ded3be]">
               <tr>
-                <SortableTh label="Product Name & Code" sortKey="name" sortState={tierSortState} onSort={toggleTierSort} className="xl:w-[22%] !px-2.5" />
-                <SortableTh label="Category" sortKey="category" sortState={tierSortState} onSort={toggleTierSort} className="xl:w-[8%] !px-2" />
-                <SortableTh label="Repayment" sortKey="frequency" sortState={tierSortState} onSort={toggleTierSort} className="xl:w-[8%] !px-2" />
-                <SortableTh label="Tenure" sortKey="tenureWeeks" sortState={tierSortState} onSort={toggleTierSort} className="xl:w-[7%] !px-2" />
-                <SortableTh label="Principal" sortKey="principal" sortState={tierSortState} onSort={toggleTierSort} defaultDir="desc" className="xl:w-[8%] !px-2" />
-                <SortableTh label="Interest" sortKey="interestAmount" sortState={tierSortState} onSort={toggleTierSort} defaultDir="desc" className="xl:w-[9%] !px-2" />
-                <SortableTh label="Doc Charges" sortKey="docCharges" sortState={tierSortState} onSort={toggleTierSort} defaultDir="desc" className="xl:w-[8%] !px-2" />
-                <SortableTh label="Savings" sortKey="savingsAmount" sortState={tierSortState} onSort={toggleTierSort} defaultDir="desc" className="xl:w-[7%] !px-2" />
-                <SortableTh label="Total Payable" sortKey="totalPayable" sortState={tierSortState} onSort={toggleTierSort} defaultDir="desc" className="xl:w-[8%] !px-2" />
-                <SortableTh label="Status" sortKey="isActive" sortState={tierSortState} onSort={toggleTierSort} className="xl:w-[7%] !px-2" />
-                <th className="xl:w-[10%] px-2.5 py-3 text-right">Actions</th>
+                <SortableTh label="Product Name & Code" sortKey="name" sortState={tierSortState} onSort={toggleTierSort} className="!px-2.5 min-w-[180px]" />
+                <SortableTh label="Category" sortKey="category" sortState={tierSortState} onSort={toggleTierSort} className="!px-2" />
+                <SortableTh label="Repayment" sortKey="frequency" sortState={tierSortState} onSort={toggleTierSort} className="!px-2" />
+                <SortableTh label="Tenure" sortKey="tenureWeeks" sortState={tierSortState} onSort={toggleTierSort} className="!px-2" />
+                <SortableTh label="Principal" sortKey="principal" sortState={tierSortState} onSort={toggleTierSort} defaultDir="desc" className="!px-2" />
+                <SortableTh label="Interest" sortKey="interestAmount" sortState={tierSortState} onSort={toggleTierSort} defaultDir="desc" className="!px-2" />
+                <SortableTh label="Doc Charges" sortKey="docCharges" sortState={tierSortState} onSort={toggleTierSort} defaultDir="desc" className="!px-2" />
+                <SortableTh label="Savings" sortKey="savingsAmount" sortState={tierSortState} onSort={toggleTierSort} defaultDir="desc" className="!px-2" />
+                <SortableTh label="Total Payable" sortKey="totalPayable" sortState={tierSortState} onSort={toggleTierSort} defaultDir="desc" className="!px-2" />
+                <SortableTh label="Status" sortKey="isActive" sortState={tierSortState} onSort={toggleTierSort} className="!px-2.5" />
+                <th className="px-3 py-3 text-right whitespace-nowrap">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#ece3d4]">
               {isLoading ? (
-                <>
-                  {[...Array(6)].map((_, i) => (
-                    <tr key={i} className="animate-pulse border-b border-[#ece3d4]/70">
-                      <td className="px-4 py-3"><div className="h-4 w-36 bg-stone-200 dark:bg-stone-700 rounded-md" /></td>
-                      <td className="px-4 py-3"><div className="h-4 w-16 bg-stone-200 dark:bg-stone-700 rounded-md" /></td>
-                      <td className="px-4 py-3"><div className="h-4 w-16 bg-stone-200 dark:bg-stone-700 rounded-md" /></td>
-                      <td className="px-4 py-3"><div className="h-4 w-16 bg-stone-200 dark:bg-stone-700 rounded-md" /></td>
-                      <td className="px-4 py-3"><div className="h-4 w-16 bg-stone-200 dark:bg-stone-700 rounded-md" /></td>
-                      <td className="px-4 py-3"><div className="h-4 w-16 bg-stone-200 dark:bg-stone-700 rounded-md" /></td>
-                      <td className="px-4 py-3"><div className="h-4 w-16 bg-stone-200 dark:bg-stone-700 rounded-md" /></td>
-                      <td className="px-4 py-3"><div className="h-4 w-16 bg-stone-200 dark:bg-stone-700 rounded-md" /></td>
-                      <td className="px-4 py-3"><div className="h-4 w-20 bg-stone-200 dark:bg-stone-700 rounded-md" /></td>
-                      <td className="px-4 py-3"><div className="h-4 w-14 bg-stone-200 dark:bg-stone-700 rounded-md" /></td>
-                      <td className="px-4 py-3 text-right"><div className="h-6 w-20 bg-stone-200 dark:bg-stone-700 rounded-md ml-auto" /></td>
-                    </tr>
-                  ))}
-                </>
+                <GlassTableSkeleton rows={6} columns={11} density="compact" hasActionColumn={true} />
               ) : sortedTiers.length > 0 ? (
                 sortedTiers.map(tier => {
                   const isExpanded = expandedTierId === tier._id;
                   const intPercent = tier.principal > 0 ? ((tier.interestAmount / tier.principal) * 100).toFixed(1) : '0';
-                  const isTierMonthly = tier.frequency === 'MONTHLY' || tier.code.startsWith('MONTHLY');
+                  const isTierMonthly = tier.frequency === 'MONTHLY';
                   const tUnit = isTierMonthly ? 'Month' : 'Week';
                   const tPlural = isTierMonthly ? 'Months' : 'Weeks';
                   const tShort = isTierMonthly ? 'Mo' : 'Wk';
@@ -492,16 +459,16 @@ export const LoanTiers: React.FC = () => {
                               </button>
                             )}
 
-                            {canDelete && !DEFAULT_TIER_CODES.has(tier.code) && (
+                            {canDelete && tier.isActive === false && (
                               <button
                                 type="button"
                                 onClick={() => {
-                                  if (confirm(`Delete custom tier ${tier.name}?`)) {
+                                  if (confirm(`Delete inactive tier ${tier.name}?`)) {
                                     deleteMutation.mutate(tier._id);
                                   }
                                 }}
                                 className="p-1.5 bg-white border border-[#ded3be] hover:bg-rose-100 text-rose-700 rounded-lg transition cursor-pointer shadow-2xs"
-                                title="Delete Tier"
+                                title="Delete Inactive Tier"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
