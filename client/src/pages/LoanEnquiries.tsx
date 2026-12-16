@@ -924,7 +924,7 @@ export const LoanEnquiries: React.FC = () => {
                       )}
 
                       {/* Convert KYC_SUBMITTED enquiry to Formal Loan */}
-                      {enquiry.status === 'KYC_SUBMITTED' && !enquiry.convertedToLoanId && cardCaps.canDelete && (() => {
+                      {enquiry.status === 'KYC_SUBMITTED' && !enquiry.convertedToLoanId && cardCaps.canEdit && (() => {
                         const m0 = enquiry.kyc?.members?.[0];
                         const params = new URLSearchParams({
                           action: 'new',
@@ -1033,7 +1033,7 @@ export const LoanEnquiries: React.FC = () => {
 
       {/* CREATE LOAN ENQUIRY MODAL */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-4">
           <div className="bg-[#fffdfa] border border-[#ded3be] rounded-2xl w-full max-w-md p-6 shadow-2xl relative">
             <h2 className="text-base font-black text-stone-900 flex items-center gap-2">
               <ClipboardList className="w-5 h-5 text-amber-700" />
@@ -1153,7 +1153,7 @@ export const LoanEnquiries: React.FC = () => {
 
       {/* MANAGER VISIT DECISION MODAL */}
       {reviewModalEnquiry && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-4">
           <div className="bg-[#fffdfa] border border-[#ded3be] rounded-2xl w-full max-w-md p-6 shadow-2xl relative">
             <h2 className="text-base font-black text-stone-900 flex items-center gap-2">
               <UserCheck className="w-5 h-5 text-amber-700" />
@@ -1234,7 +1234,7 @@ export const LoanEnquiries: React.FC = () => {
 
       {/* FIELD STAFF MULTI-MEMBER KYC ENTRY MODAL */}
       {kycModalEnquiry && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 backdrop-blur-xs p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-4 overflow-y-auto">
           <div className="bg-[#fffdfa] border border-[#ded3be] rounded-2xl w-full max-w-3xl p-6 shadow-2xl relative my-6 max-h-[90vh] flex flex-col text-stone-900">
             {/* Header */}
             <div className="flex items-start justify-between border-b border-[#ded3be] pb-3 shrink-0">

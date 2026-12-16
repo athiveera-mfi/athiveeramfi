@@ -408,25 +408,25 @@ export const LoanTiers: React.FC = () => {
                           {tier.tenureWeeks} {tPlural}
                         </td>
                         <td className="px-2 py-3 font-black text-stone-900 whitespace-nowrap">
-                          ₹{tier.principal.toLocaleString('en-IN')}
+                          ₹{(tier.principal ?? 0).toLocaleString('en-IN')}
                         </td>
                         <td className="px-2 py-3 whitespace-nowrap">
                           <div className="leading-tight">
-                            <span className="font-bold text-amber-900 block">₹{tier.interestAmount.toLocaleString('en-IN')}</span>
+                            <span className="font-bold text-amber-900 block">₹{(tier.interestAmount ?? 0).toLocaleString('en-IN')}</span>
                             <span className="text-[10px] text-stone-500 font-medium">({intPercent}%)</span>
                           </div>
                         </td>
                         <td className="px-2 py-3 font-bold text-stone-700 whitespace-nowrap">
-                          ₹{tier.docCharges.toLocaleString('en-IN')}
+                          ₹{(tier.docCharges ?? 0).toLocaleString('en-IN')}
                         </td>
                         <td className="px-2 py-3 font-bold text-emerald-700 whitespace-nowrap">
-                          ₹{tier.savingsAmount.toLocaleString('en-IN')}
+                          ₹{(tier.savingsAmount ?? 0).toLocaleString('en-IN')}
                         </td>
                         <td className="px-2 py-3 font-black text-amber-950 text-xs whitespace-nowrap">
-                          ₹{tier.totalPayable.toLocaleString('en-IN')}
+                          ₹{(tier.totalPayable ?? 0).toLocaleString('en-IN')}
                         </td>
                         <td className="px-2 py-3 whitespace-nowrap">
-                          {tier.isActive ? (
+                          {tier.isActive !== false ? (
                             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
                               Active ✓
                             </span>
@@ -462,12 +462,13 @@ export const LoanTiers: React.FC = () => {
                             {canDelete && tier.isActive === false && (
                               <button
                                 type="button"
+                                disabled={deleteMutation.isPending}
                                 onClick={() => {
                                   if (confirm(`Delete inactive tier ${tier.name}?`)) {
                                     deleteMutation.mutate(tier._id);
                                   }
                                 }}
-                                className="p-1.5 bg-white border border-[#ded3be] hover:bg-rose-100 text-rose-700 rounded-lg transition cursor-pointer shadow-2xs"
+                                className="p-1.5 bg-white border border-[#ded3be] hover:bg-rose-100 text-rose-700 rounded-lg transition cursor-pointer shadow-2xs disabled:opacity-50"
                                 title="Delete Inactive Tier"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -577,7 +578,7 @@ export const LoanTiers: React.FC = () => {
 
       {/* Edit / Create Tier Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4 backdrop-blur-xs overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4 overflow-y-auto">
           <div className="bg-[#fffdfa] rounded-2xl max-w-3xl w-full p-6 space-y-5 shadow-2xl border border-amber-900/30 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-[#ded3be] pb-3">
               <div>
@@ -655,8 +656,8 @@ export const LoanTiers: React.FC = () => {
                     value={formData.principal}
                     onChange={e => setFormData({ ...formData, principal: Number(e.target.value) })}
                     required
-                    min={1000}
-                    step={1000}
+                    min={1}
+                    step={1}
                     className="w-full px-3 py-2 bg-white border border-[#ded3be] rounded-xl text-xs font-bold text-stone-800"
                   />
                 </div>
@@ -668,7 +669,7 @@ export const LoanTiers: React.FC = () => {
                     value={formData.docCharges}
                     onChange={e => setFormData({ ...formData, docCharges: Number(e.target.value) })}
                     min={0}
-                    step={100}
+                    step={1}
                     className="w-full px-3 py-2 bg-white border border-[#ded3be] rounded-xl text-xs font-bold text-stone-800"
                   />
                 </div>

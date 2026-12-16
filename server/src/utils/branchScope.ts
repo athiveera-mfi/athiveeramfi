@@ -174,12 +174,19 @@ export async function mapAcrossUserBranches<T>(
 export async function findTenantForId<T = any>(
   fetcher: () => Promise<T | null>
 ): Promise<{ tenant: 'PL' | 'MD'; doc: T } | null> {
-  const plDoc = await withTenant('PL', fetcher);
-  if (plDoc) return { tenant: 'PL', doc: plDoc };
-  if (!getMadathukulamConnection()) return null;
-  const mdDoc = await withTenant('MD', fetcher);
-  if (mdDoc) return { tenant: 'MD', doc: mdDoc };
-  return null;
+  try {
+    const plDoc = await withTenant('PL', fetcher);
+    if (plDoc) return { tenant: 'PL', doc: plDoc };
+    if (!getMadathukulamConnection()) return null;
+    const mdDoc = await withTenant('MD', fetcher);
+    if (mdDoc) return { tenant: 'MD', doc: mdDoc };
+    return null;
+  } catch (err: any) {
+    if (err?.name === 'CastError' || String(err?.message || '').includes('Cast to ObjectId failed')) {
+      return null;
+    }
+    throw err;
+  }
 }
 
 /**

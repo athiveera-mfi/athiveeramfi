@@ -178,6 +178,7 @@ export const Customers: React.FC = () => {
   const handleSearchChange = (val: string) => {
     setSearch(val);
     setCustSortCol('');
+    setSortBy('id_asc');
     setPage(1);
   };
 
@@ -199,6 +200,10 @@ export const Customers: React.FC = () => {
     mutationFn: ({ id, data }: { id: string; data: any }) => api.updateCustomer(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['customers'] });
+      queryClient.invalidateQueries({ queryKey: ['customer'] });
+      queryClient.invalidateQueries({ queryKey: ['customersList'] });
+      queryClient.invalidateQueries({ queryKey: ['groups'] });
+      queryClient.invalidateQueries({ queryKey: ['loans'] });
       setEditingCustomer(null);
       setEditDuplicateWarning(null);
       setEditFormError('');
@@ -220,7 +225,6 @@ export const Customers: React.FC = () => {
 
   const handleOpenEdit = (c: any) => {
     setEditingCustomer(c);
-    setEditDuplicateWarning(null);
     setEditFormData({
       name: c.name || '',
       phone: c.phone || '',
@@ -238,6 +242,7 @@ export const Customers: React.FC = () => {
       notes: c.notes || ''
     });
     setEditFormError('');
+    setEditDuplicateWarning(null);
   };
 
   const handleEditSubmit = (e: React.FormEvent) => {
@@ -600,27 +605,32 @@ export const Customers: React.FC = () => {
                         ) : (
                           <span className="text-stone-400 italic text-[10px]">No phone</span>
                         )}
-                        {c.nomineePhone && c.nomineePhone !== '-' && c.nomineePhone !== '-----' ? (
-                          <div className="flex flex-wrap items-center gap-1">
-                            {c.nomineePhone.split(/[/,]/).map((num: string, idx: number) => {
-                              const cleanNum = num.trim();
-                              if (!cleanNum) return null;
-                              return (
-                                <a
-                                  key={idx}
-                                  href={`tel:${cleanNum.replace(/[^0-9+]/g, '')}`}
-                                  className="inline-flex items-center gap-1 px-1 py-0.5 hover:bg-emerald-50 text-stone-600 hover:text-emerald-700 font-medium rounded transition cursor-pointer text-[10px] whitespace-nowrap"
-                                  title={`Click to call nominee (${cleanNum})`}
-                                >
-                                  <span className="font-bold text-stone-500">N:</span>
-                                  <span>{cleanNum}</span>
-                                </a>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                          <span className="text-[10px] text-stone-400">N: -</span>
-                        )}
+                        {(() => {
+                          const rn = String(c.nomineeName || c.loan?.nomineeName || '').trim();
+                          const nomLabel = rn && rn !== '-' ? rn : 'N';
+                          const rawNomPhone = c.nomineePhone || c.loan?.nomineePhone || '';
+                          return rawNomPhone && rawNomPhone !== '-' && rawNomPhone !== '-----' ? (
+                            <div className="flex flex-wrap items-center gap-1">
+                              {rawNomPhone.split(/[/,]/).map((num: string, idx: number) => {
+                                const cleanNum = num.trim();
+                                if (!cleanNum) return null;
+                                return (
+                                  <a
+                                    key={idx}
+                                    href={`tel:${cleanNum.replace(/[^0-9+]/g, '')}`}
+                                    className="inline-flex items-center gap-1 px-1 py-0.5 hover:bg-emerald-50 text-stone-600 hover:text-emerald-700 font-medium rounded transition cursor-pointer text-[10px] whitespace-nowrap"
+                                    title={`Click to call ${nomLabel === 'N' ? 'nominee' : nomLabel} (${cleanNum})`}
+                                  >
+                                    <span className="font-bold text-stone-500">{nomLabel}:</span>
+                                    <span>{cleanNum}</span>
+                                  </a>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <span className="text-[10px] text-stone-400">{nomLabel}: -</span>
+                          );
+                        })()}
                       </div>
                     </td>
                     <td className="px-2 py-2.5 text-stone-800 font-medium whitespace-normal break-words">{c.area || '-'}</td>
@@ -677,7 +687,7 @@ export const Customers: React.FC = () => {
                               <span>
                                 {c.loan.status === 'ACTIVE' ? 'ACTIVE LOAN' :
                                  c.loan.status === 'LIVE_OD' ? 'PENDING' :
-                                 c.loan.status === 'CLOSED_OD' || c.loan.status === 'OVERDUE' ? 'OVERDUE' : 'BAD_DEBT'}
+                                 c.loan.status === 'CLOSED_OD' || c.loan.status === 'OVERDUE' ? 'OVERDUE' : 'BAD DEBT'}
                               </span>
                             </span>
                             <div className="font-mono text-[10px] text-stone-700">
@@ -822,7 +832,7 @@ export const Customers: React.FC = () => {
 
       {/* New Customer Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4">
           <div className="bg-[#fffdfa] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-amber-900/30">
             <div className="border-b border-[#ded3be] pb-3">
               <h3 className="text-base font-black text-stone-900 flex items-center gap-2">
@@ -917,7 +927,6 @@ export const Customers: React.FC = () => {
                       value={formData.voterIdNumber}
                       onChange={(e) => {
                         setFormData({ ...formData, voterIdNumber: e.target.value.toUpperCase() });
-                        checkDuplicateForNew('voterIdNumber', e.target.value);
                       }}
                       placeholder="e.g. TN/12/084/102948"
                       className="w-full px-3 py-1.5 bg-white border border-[#ded3be] rounded-xl font-mono text-stone-900 focus:outline-none focus:border-amber-600 uppercase"
@@ -931,7 +940,6 @@ export const Customers: React.FC = () => {
                       value={formData.panNumber}
                       onChange={(e) => {
                         setFormData({ ...formData, panNumber: e.target.value.toUpperCase() });
-                        checkDuplicateForNew('panNumber', e.target.value);
                       }}
                       placeholder="e.g. ABCDE1234F"
                       className="w-full px-3 py-1.5 bg-white border border-[#ded3be] rounded-xl font-mono text-stone-900 focus:outline-none focus:border-amber-600 uppercase"
@@ -999,7 +1007,7 @@ export const Customers: React.FC = () => {
       )}
       {/* Edit Customer Modal (Manager & Admin - All Fields) */}
       {editingCustomer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4 backdrop-blur-xs overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4 overflow-y-auto">
           <div className="bg-[#fffdfa] rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl border border-amber-900/30 my-8 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-[#ded3be] pb-3">
               <div>
@@ -1168,7 +1176,6 @@ export const Customers: React.FC = () => {
                       value={editFormData.voterIdNumber}
                       onChange={(e) => {
                         setEditFormData({ ...editFormData, voterIdNumber: e.target.value.toUpperCase() });
-                        checkDuplicateForEdit('voterIdNumber', e.target.value);
                       }}
                       placeholder="e.g. TN/12/084/102948"
                       className="w-full px-3 py-2 bg-white border border-[#ded3be] rounded-xl font-mono uppercase text-stone-900 focus:outline-none focus:border-amber-600"
@@ -1181,7 +1188,6 @@ export const Customers: React.FC = () => {
                       value={editFormData.panNumber}
                       onChange={(e) => {
                         setEditFormData({ ...editFormData, panNumber: e.target.value.toUpperCase() });
-                        checkDuplicateForEdit('panNumber', e.target.value);
                       }}
                       placeholder="e.g. ABCDE1234F"
                       className="w-full px-3 py-2 bg-white border border-[#ded3be] rounded-xl font-mono uppercase text-stone-900 focus:outline-none focus:border-amber-600"

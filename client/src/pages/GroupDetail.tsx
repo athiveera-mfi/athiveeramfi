@@ -466,7 +466,7 @@ export const GroupDetail: React.FC = () => {
       </div>
       {/* Edit Group Modal (Manager & Admin - All Fields) */}
       {isEditModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4 backdrop-blur-xs overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4 overflow-y-auto">
           <div className="bg-[#fffdfa] rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-amber-900/30 my-8">
             <div className="flex items-center justify-between border-b border-[#ded3be] pb-3">
               <div>

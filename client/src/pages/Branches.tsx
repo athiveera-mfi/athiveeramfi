@@ -487,7 +487,7 @@ export const Branches: React.FC = () => {
       )}
       {/* Edit Branch Modal (Admin Only - All Fields) */}
       {editingBranch && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div>
@@ -646,6 +646,9 @@ export const Branches: React.FC = () => {
                   {editBranchForm.currentAccounts.length === 0 && (
                     <p className="text-[11px] text-slate-400 italic">No current accounts added yet.</p>
                   )}
+                  <p className="text-[10px] text-blue-700 font-medium pt-0.5">
+                    Updating CA balance here automatically syncs to Today&apos;s Vault Denomination CA tally.
+                  </p>
                 </div>
               </div>
 

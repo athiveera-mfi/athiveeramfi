@@ -645,7 +645,7 @@ export const Expenses: React.FC = () => {
                       return (
                         <td className="px-4 py-3 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
-                            {rowCaps.canDelete && e.status === 'PENDING' && (
+                            {rowCaps.canEdit && e.status === 'PENDING' && (
                               <button
                                 onClick={() => approveMutation.mutate(e._id)}
                                 disabled={approveMutation.isPending}
@@ -993,7 +993,7 @@ export const Expenses: React.FC = () => {
 
       {/* Remove Expense Category Modal */}
       {isRemoveCatModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
           <div className="bg-white dark:bg-[#1f1610] rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl border border-slate-200 dark:border-amber-900/40 max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-amber-900/30 pb-3 shrink-0">
               <div>
@@ -1061,7 +1061,7 @@ export const Expenses: React.FC = () => {
       )}
       {/* Edit Expense Modal (Manager & Admin - All Fields) */}
       {editingExpense && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div>
