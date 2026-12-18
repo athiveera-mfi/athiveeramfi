@@ -95,20 +95,16 @@ export const Layout: React.FC = () => {
   };
 
   return (
-    <div className="print-layout-shell fixed inset-0 md:static flex h-[100dvh] w-full bg-[#fbf9f5] dark:bg-[#120e0b] text-stone-900 dark:text-stone-100 overflow-hidden font-sans transition-colors duration-200">
-      <div className="no-print flex-shrink-0">
-        <Sidebar />
-      </div>
+    <div className="print-layout-shell fixed inset-0 md:static flex md:h-[100dvh] w-full bg-[#fbf9f5] dark:bg-[#120e0b] text-stone-900 dark:text-stone-100 overflow-hidden font-sans transition-colors duration-200">
+      <Sidebar />
       <div className="print-layout-content flex-1 flex flex-col min-w-0 overflow-hidden relative">
-        <div className="no-print shrink-0">
-          <Navbar />
-        </div>
+        <Navbar />
         <main
           ref={mainRef}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
-          className="print-layout-main flex-1 overflow-y-auto overflow-x-hidden p-2 sm:p-4 md:p-6 pb-20 md:pb-6 relative overscroll-y-contain"
+          className="print-layout-main flex-1 overflow-y-auto overflow-x-hidden p-2 sm:p-4 md:p-6 pb-4 md:pb-6 relative overscroll-y-contain"
         >
           {/* Pull-to-refresh drop-down indicator */}
           {(pullDistance > 0 || isRefreshing) && (
@@ -138,9 +134,7 @@ export const Layout: React.FC = () => {
             <Outlet />
           </div>
         </main>
-        <div className="no-print">
-          <MobileBottomNav />
-        </div>
+        <MobileBottomNav />
       </div>
     </div>
   );

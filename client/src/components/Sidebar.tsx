@@ -75,7 +75,7 @@ export const Sidebar: React.FC = () => {
       {isMobileOpen && (
         <div
           onClick={closeMobile}
-          className="fixed inset-0 bg-black/70 z-40 md:hidden"
+          className="fixed inset-0 bg-black/70 z-40 md:hidden no-print"
           aria-hidden="true"
         />
       )}
@@ -85,7 +85,7 @@ export const Sidebar: React.FC = () => {
           isMobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         } ${
           isCollapsed ? 'md:w-18' : 'w-72 md:w-64'
-        } bg-[#18120e] border-r border-amber-950/60 flex flex-col h-screen select-none no-print transition-transform md:transition-all duration-150 ease-out shrink-0 shadow-2xl md:shadow-none`}
+        } bg-[#18120e] border-r border-amber-950/60 flex flex-col h-dvh select-none no-print transition-transform md:transition-all duration-150 ease-out shrink-0 shadow-2xl md:shadow-none`}
       >
         {/* Brand Header */}
         <div

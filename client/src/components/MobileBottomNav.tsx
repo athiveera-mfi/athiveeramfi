@@ -115,7 +115,7 @@ export const MobileBottomNav: React.FC = () => {
   return (
     <nav
       aria-label="Mobile Navigation"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#18120e] text-stone-200 border-t border-amber-950/80 shadow-[0_-4px_24px_rgba(0,0,0,0.5)] px-2 py-1 flex items-center justify-around no-print pb-safe"
+      className="md:hidden shrink-0 w-full z-40 bg-[#18120e] text-stone-200 border-t border-amber-950/80 shadow-[0_-4px_24px_rgba(0,0,0,0.5)] px-2 py-1 flex items-center justify-around no-print pb-safe"
     >
       {visibleItems.map((item) => {
         const IconComponent = item.icon;
