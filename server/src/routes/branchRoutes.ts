@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import mongoose from 'mongoose';
-import { Branch } from '../models/Branch';
+import { Branch, EMPTY_COLLECTION_CARD_CONFIG, IBranchCardConfig } from '../models/Branch';
+import { Settings } from '../models/Settings';
 import { User } from '../models/User';
 import { Loan } from '../models/Loan';
 import { Customer } from '../models/Customer';
@@ -8,6 +9,7 @@ import { authenticate } from '../middleware/auth';
 import { assertBranchActionPermission, requirePagePermission } from '../middleware/roles';
 import { invalidateDashboardCache } from './dashboardRoutes';
 import { invalidateBranchScopeCache } from '../utils/branchScope';
+import { validatePhone10 } from '../utils/phoneValidation';
 import { withTenant } from '../config/tenantContext';
 
 const router = Router();
@@ -61,14 +63,106 @@ const normalizeCurrentAccountsInput = (rawList: any, fallbackNumber?: string) =>
   return list;
 };
 
+const getDbCollectionCardTemplate = async (): Promise<IBranchCardConfig> => {
+  const settingsDoc: any = await Settings.findOne({ branchId: null }).select('collectionCardTemplate').lean();
+  const tpl = settingsDoc?.collectionCardTemplate;
+  if (!tpl || typeof tpl !== 'object') {
+    return {
+      ...EMPTY_COLLECTION_CARD_CONFIG,
+      pledgeItems: [],
+      rulesItems: []
+    };
+  }
+  return {
+    orgTitle: String(tpl.orgTitle || ''),
+    headOfficeLabel: String(tpl.headOfficeLabel || ''),
+    headOfficeValue: String(tpl.headOfficeValue || ''),
+    branchLabel: String(tpl.branchLabel || ''),
+    branchAddress: String(tpl.branchAddress || ''),
+    phoneLabel: String(tpl.phoneLabel || ''),
+    phone: String(tpl.phone || ''),
+    bookletTitle: String(tpl.bookletTitle || ''),
+    aimTitle: String(tpl.aimTitle || ''),
+    aimText: String(tpl.aimText || ''),
+    pledgeTitle: String(tpl.pledgeTitle || ''),
+    pledgeItems: Array.isArray(tpl.pledgeItems)
+      ? tpl.pledgeItems.map((s: any) => String(s || '').trim()).filter((s: string) => s.length > 0)
+      : [],
+    insuranceLabel: String(tpl.insuranceLabel || ''),
+    customerSignLabel: String(tpl.customerSignLabel || ''),
+    guarantorSignLabel: String(tpl.guarantorSignLabel || ''),
+    rulesTitle: String(tpl.rulesTitle || ''),
+    rulesItems: Array.isArray(tpl.rulesItems)
+      ? tpl.rulesItems.map((s: any) => String(s || '').trim()).filter((s: string) => s.length > 0)
+      : []
+  };
+};
+
+const normalizeCardConfigInput = (
+  raw: any,
+  existing?: any,
+  branchFallback?: { address?: string; phone?: string },
+  dbTemplate?: IBranchCardConfig
+) => {
+  const tpl = dbTemplate || EMPTY_COLLECTION_CARD_CONFIG;
+  const defaults: IBranchCardConfig = {
+    ...tpl,
+    branchAddress: String(branchFallback?.address || '').trim() || tpl.branchAddress,
+    phone: String(branchFallback?.phone || '').trim() || tpl.phone,
+    pledgeItems: [...(tpl.pledgeItems || [])],
+    rulesItems: [...(tpl.rulesItems || [])]
+  };
+  const base = existing || defaults;
+  if (!raw || typeof raw !== 'object') {
+    return existing ? existing : defaults;
+  }
+  const str = (key: keyof IBranchCardConfig, fallback: string) =>
+    raw[key] !== undefined ? String(raw[key]).trim() : (String(base[key] || '') || fallback);
+  const arr = (key: 'pledgeItems' | 'rulesItems', fallback: string[]) =>
+    Array.isArray(raw[key])
+      ? raw[key].map((s: any) => String(s || '').trim()).filter((s: string) => s.length > 0)
+      : (Array.isArray(base[key]) && base[key].length > 0 ? base[key] : fallback);
+  return {
+    orgTitle: str('orgTitle', defaults.orgTitle),
+    headOfficeLabel: str('headOfficeLabel', defaults.headOfficeLabel),
+    headOfficeValue: str('headOfficeValue', defaults.headOfficeValue),
+    branchLabel: str('branchLabel', defaults.branchLabel),
+    branchAddress: str('branchAddress', defaults.branchAddress),
+    phoneLabel: str('phoneLabel', defaults.phoneLabel),
+    phone: str('phone', defaults.phone),
+    bookletTitle: str('bookletTitle', defaults.bookletTitle),
+    aimTitle: str('aimTitle', defaults.aimTitle),
+    aimText: str('aimText', defaults.aimText),
+    pledgeTitle: str('pledgeTitle', defaults.pledgeTitle),
+    pledgeItems: arr('pledgeItems', defaults.pledgeItems),
+    insuranceLabel: str('insuranceLabel', defaults.insuranceLabel),
+    customerSignLabel: str('customerSignLabel', defaults.customerSignLabel),
+    guarantorSignLabel: str('guarantorSignLabel', defaults.guarantorSignLabel),
+    rulesTitle: str('rulesTitle', defaults.rulesTitle),
+    rulesItems: arr('rulesItems', defaults.rulesItems)
+  };
+};
+
 router.post('/', requirePagePermission('branches', 'EDIT'), async (req: Request, res: Response) => {
   try {
-    const { code, name, address, phone, currentAccountNumber, currentAccounts } = req.body;
+    const { code, name, address, phone, currentAccountNumber, currentAccounts, cardConfig } = req.body;
     const cleanCode = String(code || '').trim().toUpperCase();
     const cleanName = String(name || '').trim();
     if (!cleanCode || !cleanName) {
       res.status(400).json({ success: false, message: 'Branch code and name are required' });
       return;
+    }
+    const branchPhoneCheck = validatePhone10(phone, { fieldLabel: 'Branch Phone Number' });
+    if (!branchPhoneCheck.ok) {
+      res.status(400).json({ success: false, message: branchPhoneCheck.message });
+      return;
+    }
+    if (cardConfig?.phone !== undefined) {
+      const cardPhoneCheck = validatePhone10(cardConfig.phone, { fieldLabel: 'Collection Card Phone Number' });
+      if (!cardPhoneCheck.ok) {
+        res.status(400).json({ success: false, message: cardPhoneCheck.message });
+        return;
+      }
     }
     const dupCode = await Branch.exists({ code: cleanCode });
     if (dupCode) {
@@ -78,14 +172,21 @@ router.post('/', requirePagePermission('branches', 'EDIT'), async (req: Request,
     const cleanedCAs = normalizeCurrentAccountsInput(currentAccounts, currentAccountNumber);
     const primaryCa = cleanedCAs[0]?.accountNumber || String(currentAccountNumber || '').trim();
     const initialBankBal = cleanedCAs.reduce((sum: number, c: any) => sum + (Number(c.balance) || 0), 0);
+    const dbTemplate = await getDbCollectionCardTemplate();
     const branch = await Branch.create({
       code: cleanCode,
       name: cleanName,
       address,
-      phone,
+      phone: branchPhoneCheck.value,
       currentAccountNumber: primaryCa,
       currentAccounts: cleanedCAs,
-      bankBalance: initialBankBal
+      bankBalance: initialBankBal,
+      cardConfig: normalizeCardConfigInput(
+        cardConfig,
+        undefined,
+        { address: String(address || '').trim(), phone: branchPhoneCheck.value },
+        dbTemplate
+      )
     });
     invalidateDashboardCache();
     invalidateBranchScopeCache();
@@ -102,7 +203,7 @@ router.post('/', requirePagePermission('branches', 'EDIT'), async (req: Request,
 // Update branch (Requires EDIT permission on 'branches')
 router.put('/:id', requirePagePermission('branches', 'EDIT'), async (req: Request, res: Response) => {
   try {
-    const { code, name, address, phone, currentAccountNumber, currentAccounts, cashBalance, bankBalance, active } = req.body;
+    const { code, name, address, phone, currentAccountNumber, currentAccounts, cashBalance, bankBalance, active, cardConfig } = req.body;
     const branch = await Branch.findById(req.params.id);
     if (!branch) {
       res.status(404).json({ success: false, message: 'Branch not found' });
@@ -113,7 +214,27 @@ router.put('/:id', requirePagePermission('branches', 'EDIT'), async (req: Reques
     if (code) branch.code = code;
     if (name) branch.name = name;
     if (address !== undefined) branch.address = address;
-    if (phone !== undefined) branch.phone = phone;
+    if (phone !== undefined) {
+      const branchPhoneCheck = validatePhone10(phone, {
+        fieldLabel: 'Branch Phone Number',
+        existingValue: branch.phone
+      });
+      if (!branchPhoneCheck.ok) {
+        res.status(400).json({ success: false, message: branchPhoneCheck.message });
+        return;
+      }
+      branch.phone = branchPhoneCheck.value;
+    }
+    if (cardConfig?.phone !== undefined) {
+      const cardPhoneCheck = validatePhone10(cardConfig.phone, {
+        fieldLabel: 'Collection Card Phone Number',
+        existingValue: branch.cardConfig?.phone
+      });
+      if (!cardPhoneCheck.ok) {
+        res.status(400).json({ success: false, message: cardPhoneCheck.message });
+        return;
+      }
+    }
     if (currentAccounts !== undefined) {
       const cleanedCAs = normalizeCurrentAccountsInput(currentAccounts, currentAccountNumber);
       branch.currentAccounts = cleanedCAs as any;
@@ -141,6 +262,15 @@ router.put('/:id', requirePagePermission('branches', 'EDIT'), async (req: Reques
     }
     if (active !== undefined) {
       branch.active = Boolean(active);
+    }
+    if (cardConfig !== undefined) {
+      const dbTemplate = await getDbCollectionCardTemplate();
+      branch.cardConfig = normalizeCardConfigInput(
+        cardConfig,
+        branch.cardConfig,
+        { address: branch.address, phone: branch.phone },
+        dbTemplate
+      ) as any;
     }
 
     await branch.save();

@@ -339,6 +339,7 @@ export const Expenses: React.FC = () => {
         (e.description || '').toLowerCase().includes(q) ||
         (e.staffName || '').toLowerCase().includes(q) ||
         (e.category || '').toLowerCase().includes(q) ||
+        (e.paymentMethod || '').toLowerCase().includes(q) ||
         String(e.amount || '').includes(q)
       );
     }

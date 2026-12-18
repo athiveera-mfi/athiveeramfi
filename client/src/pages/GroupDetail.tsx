@@ -10,6 +10,7 @@ import { SortableTh } from '../components/SortableTh';
 import { useTableSort } from '../utils/tableSort';
 import { formatMonthlyScheduleLabel } from '../utils/scheduleLabel';
 import { formatShortLoanNumber } from '../utils/loanNumber';
+import { sanitizePhoneInput, validateOptionalPhone10 } from '../utils/phoneValidation';
 
 export const GroupDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -54,6 +55,8 @@ export const GroupDetail: React.FC = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['group', id] });
       queryClient.invalidateQueries({ queryKey: ['groups'] });
+      queryClient.invalidateQueries({ queryKey: ['loans'] });
+      queryClient.invalidateQueries({ queryKey: ['customers'] });
       setIsEditModalOpen(false);
       setEditGroupError('');
     },
@@ -84,6 +87,11 @@ export const GroupDetail: React.FC = () => {
     e.preventDefault();
     if (!editGroupForm.name) {
       setEditGroupError('Group name is required');
+      return;
+    }
+    const phErr = validateOptionalPhone10(editGroupForm.headPhone, 'Group Head Phone', group?.headPhone || '');
+    if (phErr) {
+      setEditGroupError(phErr);
       return;
     }
     updateGroupMutation.mutate(editGroupForm);
@@ -236,7 +244,7 @@ export const GroupDetail: React.FC = () => {
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to Groups & Routes</span>
+          <span>Back to Group Details</span>
         </Link>
 
         <div className="flex items-center gap-2">
@@ -287,15 +295,23 @@ export const GroupDetail: React.FC = () => {
               <UserCheck className="w-3.5 h-3.5 text-amber-700" />
               <span>Staff: <strong className="text-stone-800">{group.staffName || 'Unassigned'}</strong></span>
             </div>
-            {group.headPhone && (
-              <a
-                href={`tel:${group.headPhone.replace(/[^0-9+]/g, '')}`}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#f6f0e4] hover:bg-emerald-50 text-emerald-900 hover:text-emerald-950 font-bold rounded-lg border border-[#ded3be] hover:border-emerald-300 transition cursor-pointer"
-                title={`Click to call Group Head: ${group.headName} (${group.headPhone})`}
-              >
-                <Phone className="w-3 h-3 text-emerald-600" />
-                <span>Head: {group.headName} ({group.headPhone})</span>
-              </a>
+            {group.headPhone && !/^[-—\s]*$|^(no phone|n\/a|none)$/i.test(group.headPhone) && (
+              group.headPhone.split(/[/,]/).map((rawPh: string, pIdx: number) => {
+                const trimmed = rawPh.trim();
+                const digits = trimmed.replace(/[^0-9+]/g, '');
+                if (!digits) return null;
+                return (
+                  <a
+                    key={pIdx}
+                    href={`tel:${digits}`}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#f6f0e4] hover:bg-emerald-50 text-emerald-900 hover:text-emerald-950 font-bold rounded-lg border border-[#ded3be] hover:border-emerald-300 transition cursor-pointer"
+                    title={`Click to call Group Head: ${group.headName} (${trimmed})`}
+                  >
+                    <Phone className="w-3 h-3 text-emerald-600" />
+                    <span>Head: {group.headName} ({trimmed})</span>
+                  </a>
+                );
+              })
             )}
           </div>
         </div>
@@ -366,21 +382,31 @@ export const GroupDetail: React.FC = () => {
                           )}
                         </div>
                         <div className="mt-1">
-                          {m.phone && m.phone !== '-' && m.phone !== 'No phone' ? (
-                            <a
-                              href={`tel:${m.phone.replace(/[^0-9+]/g, '')}`}
-                              className="inline-flex items-center gap-1 text-stone-700 hover:text-emerald-700 font-mono text-[11px] font-bold transition cursor-pointer"
-                              title={`Click to call ${m.name} (${m.phone})`}
-                            >
-                              <Phone className="w-2.5 h-2.5 text-emerald-600" />
-                              <span>{m.phone}</span>
-                            </a>
+                          {m.phone && !/^[-—\s]*$|^(no phone|n\/a|none)$/i.test(m.phone) ? (
+                            <div className="flex flex-wrap gap-1.5">
+                              {m.phone.split(/[/,]/).map((rawPh: string, pIdx: number) => {
+                                const trimmed = rawPh.trim();
+                                const digits = trimmed.replace(/[^0-9+]/g, '');
+                                if (!digits) return null;
+                                return (
+                                  <a
+                                    key={pIdx}
+                                    href={`tel:${digits}`}
+                                    className="inline-flex items-center gap-1 text-stone-700 hover:text-emerald-700 font-mono text-[11px] font-bold transition cursor-pointer"
+                                    title={`Click to call ${m.name} (${trimmed})`}
+                                  >
+                                    <Phone className="w-2.5 h-2.5 text-emerald-600" />
+                                    <span>{trimmed}</span>
+                                  </a>
+                                );
+                              })}
+                            </div>
                           ) : (
                             <span className="font-mono text-[11px] text-stone-400 italic">No phone</span>
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-stone-700 font-bold">{m.customerId}</td>
+                      <td className="px-4 py-3.5 font-mono text-stone-700 font-bold">{m.customerId || '—'}</td>
                       <td className="px-4 py-3.5">
                         {(() => {
                           const nomName = (m.nomineeName || memberLoan?.nomineeName || m.spouseName || memberLoan?.spouseName || '').trim();
@@ -404,14 +430,24 @@ export const GroupDetail: React.FC = () => {
                               )}
                               {hasNomPhone && (
                                 <div className="mt-0.5">
-                                  <a
-                                    href={`tel:${nomPhone.replace(/[^0-9+]/g, '')}`}
-                                    className="inline-flex items-center gap-1 text-amber-800 hover:text-emerald-700 font-mono text-[11px] font-bold transition cursor-pointer"
-                                    title={`Click to call nominee ${nomName || ''} (${nomPhone})`}
-                                  >
-                                    <Phone className="w-2.5 h-2.5 text-amber-600" />
-                                    <span>{nomPhone}</span>
-                                  </a>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {nomPhone.split(/[/,]/).map((rawPh: string, pIdx: number) => {
+                                      const trimmed = rawPh.trim();
+                                      const digits = trimmed.replace(/[^0-9+]/g, '');
+                                      if (!digits) return null;
+                                      return (
+                                        <a
+                                          key={pIdx}
+                                          href={`tel:${digits}`}
+                                          className="inline-flex items-center gap-1 text-amber-800 hover:text-emerald-700 font-mono text-[11px] font-bold transition cursor-pointer"
+                                          title={`Click to call nominee ${nomName || ''} (${trimmed})`}
+                                        >
+                                          <Phone className="w-2.5 h-2.5 text-amber-600" />
+                                          <span>{trimmed}</span>
+                                        </a>
+                                      );
+                                    })}
+                                  </div>
                                 </div>
                               )}
                             </div>
@@ -442,13 +478,17 @@ export const GroupDetail: React.FC = () => {
                         {memberLoan ? `₹${memberLoan.outstandingTotal?.toLocaleString('en-IN')}` : '-'}
                       </td>
                       <td className="px-4 py-3.5 text-right">
-                        <Link
-                          to={`/customers/${m._id}`}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#f6f0e4] hover:bg-[#ede3d0] text-amber-950 font-bold rounded-lg text-xs border border-[#ded3be] transition cursor-pointer"
-                        >
-                          <span>Profile</span>
-                          <ArrowUpRight className="w-3.5 h-3.5 text-amber-700" />
-                        </Link>
+                        {m._id ? (
+                          <Link
+                            to={`/customers/${m._id}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#f6f0e4] hover:bg-[#ede3d0] text-amber-950 font-bold rounded-lg text-xs border border-[#ded3be] transition cursor-pointer"
+                          >
+                            <span>Profile</span>
+                            <ArrowUpRight className="w-3.5 h-3.5 text-amber-700" />
+                          </Link>
+                        ) : (
+                          <span className="text-stone-400 italic text-[11px]">—</span>
+                        )}
                       </td>
                     </tr>
                   );
@@ -472,7 +512,7 @@ export const GroupDetail: React.FC = () => {
               <div>
                 <h3 className="text-base font-black text-stone-900 flex items-center gap-2">
                   <Edit3 className="w-5 h-5 text-amber-700" />
-                  <span>Edit Group #{group.groupCode}: {group.name}</span>
+                  <span>Edit Group {group.groupCode}: {group.name}</span>
                 </h3>
                 <p className="text-xs text-stone-500 font-medium mt-0.5">
                   Update group details, route day, area, staff collector, head details, and status.
@@ -511,8 +551,12 @@ export const GroupDetail: React.FC = () => {
                   <input
                     type="number"
                     required
-                    value={editGroupForm.groupCode}
-                    onChange={(e) => setEditGroupForm({ ...editGroupForm, groupCode: parseInt(e.target.value) || 1 })}
+                    min={1}
+                    value={editGroupForm.groupCode || ''}
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value, 10);
+                      setEditGroupForm({ ...editGroupForm, groupCode: Number.isNaN(v) ? 0 : v });
+                    }}
                     className="w-full px-3 py-2 bg-white border border-[#ded3be] rounded-xl font-mono font-bold text-stone-900 focus:outline-none focus:border-amber-600"
                   />
                 </div>
@@ -530,7 +574,6 @@ export const GroupDetail: React.FC = () => {
                     <option value="THURSDAY">THURSDAY</option>
                     <option value="FRIDAY">FRIDAY</option>
                     <option value="SATURDAY">SATURDAY</option>
-                    <option value="SUNDAY">SUNDAY</option>
                     <option value="MONTHLY">MONTHLY</option>
                   </select>
                 </div>
@@ -548,21 +591,22 @@ export const GroupDetail: React.FC = () => {
                 <div>
                   <label className="block font-bold text-stone-800 mb-1">Staff Collector</label>
                   <select
-                    value={editGroupForm.staffId || ''}
+                    value={editGroupForm.staffId || (editGroupForm.staffName ? '__LEGACY__' : '')}
                     onChange={(e) => {
                       const nextId = e.target.value;
-                      const matched = staffUsers.find((u: any) => String(u._id) === nextId);
+                      if (nextId === '__LEGACY__') return;
+                      const matched = (staffUsersData?.users || []).find((u: any) => String(u._id) === nextId);
                       setEditGroupForm({
                         ...editGroupForm,
                         staffId: nextId,
-                        staffName: matched ? matched.name : ''
+                        staffName: matched?.name || ''
                       });
                     }}
                     className="w-full px-3 py-2 bg-white border border-[#ded3be] rounded-xl font-bold text-stone-900 focus:outline-none focus:border-amber-600"
                   >
-                    <option value="">-- Select Staff Collector --</option>
-                    {editGroupForm.staffId && !staffUsers.some((u: any) => String(u._id) === editGroupForm.staffId) && (
-                      <option value={editGroupForm.staffId}>{editGroupForm.staffName || editGroupForm.staffId}</option>
+                    <option value="">-- Unassigned --</option>
+                    {!editGroupForm.staffId && editGroupForm.staffName && (
+                      <option value="__LEGACY__">{editGroupForm.staffName} (Unlinked)</option>
                     )}
                     {staffUsers.map((u: any) => (
                       <option key={u._id} value={u._id}>{u.name}</option>
@@ -584,9 +628,12 @@ export const GroupDetail: React.FC = () => {
                 <div>
                   <label className="block font-bold text-stone-800 mb-1">Group Head Phone</label>
                   <input
-                    type="text"
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    pattern="[0-9]{10}"
                     value={editGroupForm.headPhone}
-                    onChange={(e) => setEditGroupForm({ ...editGroupForm, headPhone: e.target.value })}
+                    onChange={(e) => setEditGroupForm({ ...editGroupForm, headPhone: sanitizePhoneInput(e.target.value) })}
                     placeholder="10-digit number"
                     className="w-full px-3 py-2 bg-white border border-[#ded3be] rounded-xl font-mono text-stone-900 focus:outline-none focus:border-amber-600"
                   />
@@ -597,8 +644,13 @@ export const GroupDetail: React.FC = () => {
                   <input
                     type="number"
                     min={1}
-                    value={editGroupForm.cycle}
-                    onChange={(e) => setEditGroupForm({ ...editGroupForm, cycle: parseInt(e.target.value) || 1 })}
+                    max={10}
+                    value={editGroupForm.cycle || ''}
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value, 10);
+                      setEditGroupForm({ ...editGroupForm, cycle: Number.isNaN(v) ? 0 : v });
+                    }}
+                    onBlur={() => setEditGroupForm((prev) => ({ ...prev, cycle: Math.min(10, Math.max(1, prev.cycle || 1)) }))}
                     className="w-full px-3 py-2 bg-white border border-[#ded3be] rounded-xl font-mono font-bold text-stone-900 focus:outline-none focus:border-amber-600"
                   />
                 </div>

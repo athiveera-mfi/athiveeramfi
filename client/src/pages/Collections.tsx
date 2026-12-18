@@ -63,7 +63,7 @@ import {
   syncOfflineOutbox
 } from '../utils/offlineSync';
 
-const WEEKLY_DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+const WEEKLY_DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
 const DAYS = [...WEEKLY_DAYS, 'MONTHLY'];
 const EMPTY_OPTIMISTIC_LOANS: Record<string, { amount: number; time: number; collectionDate?: string }> = {};
 const EMPTY_EXPANDED_GROUPS: Record<string, boolean> = {};
@@ -247,11 +247,13 @@ const GlassGroupSkeleton: React.FC<{ showTable?: boolean }> = ({ showTable = fal
 );
 
 export const Collections: React.FC = () => {
-  const { selectedBranchId, branches } = useBranch();
+  const { selectedBranchId, branches, isReadOnlyBranch } = useBranch();
   const navigate = useNavigate();
   const { user, isAdmin, isBranchAdmin, isManager, isOnline } = useAuth();
   const { canEdit } = usePagePermission('collections');
+  const { canEdit: canEditCashbook } = usePagePermission('cashbook');
   const isManagerOrAdmin = isAdmin || isBranchAdmin || isManager;
+  const canReviewStaffDenom = isManagerOrAdmin && !isReadOnlyBranch && (canEdit || canEditCashbook);
 
   const getBranchCurrentAccounts = (branchIdVal?: any) => {
     const id = extractBranchId(branchIdVal) || (selectedBranchId !== 'ALL' ? selectedBranchId : '');
@@ -471,6 +473,7 @@ export const Collections: React.FC = () => {
   const [denomDate, setDenomDate] = useState<string>(getTodayDateString());
   const [rejectTargetStaff, setRejectTargetStaff] = useState<string | null>(null);
   const [rejectReasonText, setRejectReasonText] = useState<string>('');
+  const [openRemarksMap, setOpenRemarksMap] = useState<Record<string, boolean>>({});
 
   // Staff List Query (Enabled for all roles to discover branch collection staff)
   const { data: staffListData } = useQuery({
@@ -497,6 +500,7 @@ export const Collections: React.FC = () => {
     coins: number;
     sbAcc: number;
     caAcc: number;
+    remarks: string;
   }
 
   const emptyStaffForm: StaffDenomForm = {
@@ -508,7 +512,8 @@ export const Collections: React.FC = () => {
     notes10: 0,
     coins: 0,
     sbAcc: 0,
-    caAcc: 0
+    caAcc: 0,
+    remarks: ''
   };
 
   const calcStaffTotal = (form?: StaffDenomForm) => {
@@ -588,7 +593,7 @@ export const Collections: React.FC = () => {
       const compositeKey = `${targetKey}::${sessNum}`;
       const hasVals = (s.notes500 || s.notes200 || s.notes100 || s.notes50 || s.notes20 || s.notes10 || s.coins || s.sbAcc || s.caAcc);
       const existing = nextForms[compositeKey];
-      if (!existing || hasVals) {
+      if (!existing || hasVals || s.remarks) {
         nextForms[compositeKey] = {
           notes500: s.notes500 || 0,
           notes200: s.notes200 || 0,
@@ -598,40 +603,25 @@ export const Collections: React.FC = () => {
           notes10: s.notes10 || 0,
           coins: s.coins || 0,
           sbAcc: s.sbAcc || 0,
-          caAcc: s.caAcc || 0
+          caAcc: s.caAcc || 0,
+          remarks: s.remarks || ''
         };
       }
     });
 
-    // Auto-fill CA Acc with staff's BANK_TRANSFER collections for that session if pending/unsaved
+    // Keep CA Acc blank/0 until Staff/Manager enters it manually (never auto-fill)
     activeStaffList.forEach((staffObj: any) => {
       const targetKey = staffObj.name.toUpperCase().trim();
-      const normLookupKey = targetKey.replace(/[^A-Z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
-      const expectedInfo = lookupStaffExpectedInfo(targetKey);
       ([1, 2] as const).forEach((sessNum) => {
         const compositeKey = `${targetKey}::${sessNum}`;
-        const savedEntry = savedList.find((sd: any) => {
-          const sn = String(sd.staffName || '').toUpperCase().trim();
-          const snNorm = sn.replace(/[^A-Z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
-          const sdSess = Number(sd.sessionNumber || 1) === 2 ? 2 : 1;
-          return (sn === targetKey || snNorm === normLookupKey) && sdSess === sessNum;
-        });
-        const expectedSess = sessNum === 2 ? expectedInfo?.session2 : expectedInfo?.session1;
-        const expectedCa = Number(expectedSess?.caTotal || 0);
-        const currentForm = nextForms[compositeKey] || { ...emptyStaffForm };
-        if (savedEntry?.approvalStatus !== 'APPROVED' && expectedCa > 0 && (!savedEntry || Number(currentForm.caAcc || 0) === 0)) {
-          nextForms[compositeKey] = {
-            ...currentForm,
-            caAcc: expectedCa
-          };
-        } else if (!nextForms[compositeKey]) {
-          nextForms[compositeKey] = currentForm;
+        if (!nextForms[compositeKey]) {
+          nextForms[compositeKey] = { ...emptyStaffForm };
         }
       });
     });
 
     return nextForms;
-  }, [denomData, activeStaffList, lookupStaffExpectedInfo]);
+  }, [denomData, activeStaffList]);
 
   const [editedStaffDenomsState, setEditedStaffDenomsState] = useState<{
     base: Record<string, StaffDenomForm>;
@@ -714,6 +704,9 @@ export const Collections: React.FC = () => {
     onSuccess: (_res, vars) => {
       queryClient.invalidateQueries({ queryKey: ['denominations'] });
       queryClient.invalidateQueries({ queryKey: ['dailyLedger'] });
+      queryClient.invalidateQueries({ queryKey: ['branches'] });
+      queryClient.invalidateQueries({ queryKey: ['cashbook'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardMetrics'] });
       setRejectTargetStaff(null);
       setRejectReasonText('');
       alert(
@@ -1605,13 +1598,20 @@ export const Collections: React.FC = () => {
     return rawGroups
       .map((item: any) => {
         const matchGroup = item.group?.name?.toLowerCase().includes(term) ||
-                           String(item.group?.groupCode).includes(term) ||
+                           String(item.group?.groupCode || '').toLowerCase().includes(term) ||
                            item.group?.area?.toLowerCase().includes(term) ||
+                           item.group?.staffName?.toLowerCase().includes(term) ||
+                           item.group?.headName?.toLowerCase().includes(term) ||
+                           String(item.group?.headPhone || '').toLowerCase().includes(term) ||
                            item.collectionDay?.toLowerCase().includes(term);
 
         const matchingMembers = item.members?.filter((m: any) =>
           m.customer?.name?.toLowerCase().includes(term) ||
-          m.customer?.phone?.includes(term) ||
+          m.customer?.phone?.toLowerCase().includes(term) ||
+          m.customer?.customerId?.toLowerCase().includes(term) ||
+          m.customer?.area?.toLowerCase().includes(term) ||
+          (m.customer?.nomineeName || m.nomineeName || '').toLowerCase().includes(term) ||
+          (m.customer?.nomineePhone || m.nomineePhone || '').toLowerCase().includes(term) ||
           matchesLoanNumberSearch(m.loanNumber, term)
         );
 
@@ -1810,7 +1810,7 @@ export const Collections: React.FC = () => {
             status: m.installmentStatus === 'CLOSED_OD' || m.loanStatus === 'CLOSED_OD'
               ? 'OVERDUE'
               : m.installmentStatus === 'BAD_DEBT' || m.loanStatus === 'BAD_DEBT'
-              ? 'BAD DEBT'
+              ? 'BAD DEBTS'
               : (m.todayPaid || 0) > 0 || m.installmentStatus === 'PARTIAL'
               ? 'PARTIAL'
               : (m.installmentStatus === 'LIVE_OD' || m.installmentStatus === 'OVERDUE' || m.loanStatus === 'LIVE_OD')
@@ -2491,7 +2491,7 @@ export const Collections: React.FC = () => {
                     setActiveSummaryPanel(prev => (prev === 'SHORTFALL' ? null : 'SHORTFALL'));
                   }
                 }}
-                title="Click to inspect route-day shortfall & paid-later breakdown below"
+                title="Click to inspect today shortfall & paid-later breakdown below"
                 className={`glass-card p-3.5 rounded-2xl cursor-pointer transition ${
                   activeSummaryPanel === 'SHORTFALL'
                     ? 'ring-2 ring-amber-500 border-amber-500/80 shadow-md'
@@ -2500,7 +2500,7 @@ export const Collections: React.FC = () => {
               >
                 <div className="flex items-center justify-between gap-1">
                   <p className="text-[10px] font-bold text-stone-500 dark:text-stone-300 uppercase tracking-wider">
-                    {collectionMode === 'OVERDUE' ? 'Route Overdue Shortfall' : 'Route-Day Shortfall'}
+                    {collectionMode === 'OVERDUE' ? 'Route Overdue Shortfall' : 'Today Shortfall'}
                   </p>
                   {activeSummaryPanel === 'SHORTFALL' ? (
                     <ChevronUp className="w-3.5 h-3.5 text-amber-600 shrink-0" />
@@ -2565,7 +2565,7 @@ export const Collections: React.FC = () => {
             </div>
           )}
 
-          {/* Inline Breakdown Panel (Shown inside Collections page when Collected / Route-Day Shortfall / Live Balance Due card is clicked) */}
+          {/* Inline Breakdown Panel (Shown inside Collections page when Collected / Today Shortfall / Live Balance Due card is clicked) */}
           {!isRouteSkeleton && activeSummaryPanel && (() => {
             const term = summaryPanelSearch.trim().toLowerCase();
             const isCollectedTab = activeSummaryPanel === 'COLLECTED';
@@ -2578,10 +2578,14 @@ export const Collections: React.FC = () => {
             const filteredRows = term
               ? sourceRows.filter((r: any) =>
                   String(r.customerName || '').toLowerCase().includes(term) ||
-                  String(r.customerPhone || '').includes(term) ||
+                  String(r.customerPhone || '').toLowerCase().includes(term) ||
+                  String(r.customerCode || r.customerId || '').toLowerCase().includes(term) ||
                   String(r.groupName || '').toLowerCase().includes(term) ||
+                  String(r.groupCode || '').toLowerCase().includes(term) ||
                   String(r.receiptNumber || '').toLowerCase().includes(term) ||
                   String(r.staffName || '').toLowerCase().includes(term) ||
+                  String(r.nomineeName || '').toLowerCase().includes(term) ||
+                  String(r.nomineePhone || '').toLowerCase().includes(term) ||
                   matchesLoanNumberSearch(r.loanNumber || '', term)
                 )
               : sourceRows;
@@ -2641,7 +2645,7 @@ export const Collections: React.FC = () => {
                         {isCollectedTab
                           ? `Collected Details (${filteredRows.length} payment${filteredRows.length === 1 ? '' : 's'} • ${collectedMembersCount} customer${collectedMembersCount === 1 ? '' : 's'})`
                           : isShortfallTab
-                          ? `Route-Day Shortfall Details (${filteredRows.length} member${filteredRows.length === 1 ? '' : 's'})`
+                          ? `Today Shortfall Details (${filteredRows.length} member${filteredRows.length === 1 ? '' : 's'})`
                           : `Not Collected Customers (${filteredRows.length} member${filteredRows.length === 1 ? '' : 's'})`}
                       </span>
                     </span>
@@ -2698,7 +2702,7 @@ export const Collections: React.FC = () => {
                     {isCollectedTab
                       ? 'No collections recorded matching this filter.'
                       : isShortfallTab
-                      ? 'No route-day shortfalls on this date.'
+                      ? 'No today shortfalls on this date.'
                       : 'All due members on this route have been collected!'}
                   </div>
                 ) : (
@@ -2729,8 +2733,8 @@ export const Collections: React.FC = () => {
                             <td className="py-2.5 px-3 font-mono text-stone-500">{idx + 1}</td>
                             <td className="py-2.5 px-3">
                               <div className="font-bold text-stone-900 dark:text-stone-100">{row.customerName}</div>
-                              <div className="text-[10px] text-stone-500 font-mono">
-                                {row.customerPhone ? `${row.customerPhone} • ` : ''}{row.loanNumber}
+                              <div className="text-[10px] text-stone-500 font-mono" title={row.loanNumber}>
+                                {row.customerPhone ? `${row.customerPhone} • ` : ''}{formatShortLoanNumber(row.loanNumber)}
                               </div>
                             </td>
                             <td className="py-2.5 px-3">
@@ -2765,6 +2769,11 @@ export const Collections: React.FC = () => {
                                     }`}>
                                       {row.paymentMethod || 'CASH'}
                                     </span>
+                                    {row.directToOfficeCa && (
+                                      <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-blue-100 text-blue-900 border border-blue-300">
+                                        Office CA
+                                      </span>
+                                    )}
                                   </div>
                                   <div className="text-[10px] text-stone-500">
                                     {row.installmentNumbers?.length > 0 ? `Wk ${row.installmentNumbers.join(', ')} • ` : ''}
@@ -2807,7 +2816,7 @@ export const Collections: React.FC = () => {
                                     <span className={`px-1.5 py-0.5 rounded font-black ${
                                       row.status === 'OVERDUE'
                                         ? 'bg-rose-100 text-rose-800 border border-rose-300'
-                                        : row.status === 'BAD DEBT'
+                                        : row.status === 'BAD DEBTS'
                                         ? 'bg-purple-100 text-purple-900 border border-purple-300'
                                         : 'bg-amber-100 text-amber-900 border border-amber-300'
                                     }`}>
@@ -2941,6 +2950,9 @@ export const Collections: React.FC = () => {
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
                           <h3 className="text-base font-black text-stone-900 dark:text-stone-100">{item.group?.name}</h3>
+                          <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-[#251b14] text-amber-300 font-bold border border-amber-800/60 shadow-xs">
+                            Group {item.group?.groupCode}
+                          </span>
                           {(item.group?.headName || item.group?.headPhone) && (
                             <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-700 shadow-2xs">
                               <span>Head : {item.group?.headName || '-'}</span>
@@ -3250,13 +3262,13 @@ export const Collections: React.FC = () => {
                                         </span>
                                         {m.dueDate && (
                                           <span className="text-[10px] text-stone-500 font-medium block mt-1">
-                                            Due: {new Date(m.dueDate).toLocaleDateString('en-GB')}
+                                            Due: {new Date(m.dueDate).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' })}
                                           </span>
                                         )}
                                         {m.paidDate && (
                                           <div className="flex items-center gap-1 mt-0.5">
                                             <span className="text-[10px] text-emerald-800 font-bold">
-                                              Collected: {new Date(m.paidDate).toLocaleDateString('en-GB')}
+                                              Collected: {new Date(m.paidDate).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' })}
                                             </span>
                                             {canEdit && getPageCapabilities(user, 'collections', extractBranchId(item.group?.branchId) || selectedBranchId).canEdit && m.installmentId && (
                                               <button
@@ -3315,7 +3327,7 @@ export const Collections: React.FC = () => {
                                     ) : m.installmentStatus === 'BAD_DEBT' ? (
                                       <div>
                                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-purple-100 text-purple-900 border border-purple-300">
-                                          <span>BAD DEBT</span>
+                                          <span>BAD DEBTS</span>
                                         </span>
                                         <span className="text-[10px] text-purple-700 font-semibold block mt-0.5">
                                           Uncollectible
@@ -3948,22 +3960,25 @@ export const Collections: React.FC = () => {
                   </select>
                   {!isOffline && paymentMethod === 'BANK_TRANSFER' && (() => {
                     const branchCas = getBranchCurrentAccounts(actionMember?._groupObj?.branchId);
-                    if (branchCas.length === 0) return null;
                     return (
-                      <select
-                        value={selectedCurrentAccountKey || (branchCas[0]._id || branchCas[0].accountNumber)}
-                        onChange={(e) => setSelectedCurrentAccountKey(e.target.value)}
-                        className="mt-2 w-full px-3 py-2 bg-blue-50/70 dark:bg-[#1a120b] border border-blue-300 dark:border-blue-800 rounded-xl font-bold text-xs text-blue-950 dark:text-blue-200 focus:outline-none"
-                      >
-                        {branchCas.map((ca: any, idx: number) => {
-                          const keyVal = ca._id || ca.accountNumber;
-                          return (
-                            <option key={keyVal || idx} value={keyVal}>
-                              {`${ca.label || `CA #${idx + 1}`} — ****${String(ca.accountNumber).slice(-4)} (${ca.accountNumber})`}
-                            </option>
-                          );
-                        })}
-                      </select>
+                      <div className="mt-2 space-y-2">
+                        {branchCas.length > 0 && (
+                          <select
+                            value={selectedCurrentAccountKey || (branchCas[0]._id || branchCas[0].accountNumber)}
+                            onChange={(e) => setSelectedCurrentAccountKey(e.target.value)}
+                            className="w-full px-3 py-2 bg-blue-50/70 dark:bg-[#1a120b] border border-blue-300 dark:border-blue-800 rounded-xl font-bold text-xs text-blue-950 dark:text-blue-200 focus:outline-none"
+                          >
+                            {branchCas.map((ca: any, idx: number) => {
+                              const keyVal = ca._id || ca.accountNumber;
+                              return (
+                                <option key={keyVal || idx} value={keyVal}>
+                                  {`${ca.label || `CA #${idx + 1}`} — ****${String(ca.accountNumber).slice(-4)} (${ca.accountNumber})`}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        )}
+                      </div>
                     );
                   })()}
                 </div>
@@ -3996,7 +4011,7 @@ export const Collections: React.FC = () => {
                             : 'bg-white dark:bg-[#1a120b] text-stone-700 dark:text-stone-300 border-[#ded3be]'
                         }`}
                       >
-                        Return Savings Now
+                        Savings Returned
                       </button>
                       <button
                         type="button"
@@ -4007,7 +4022,7 @@ export const Collections: React.FC = () => {
                             : 'bg-white dark:bg-[#1a120b] text-stone-700 dark:text-stone-300 border-[#ded3be]'
                         }`}
                       >
-                        Hold (Return Later)
+                        Savings Not Returned
                       </button>
                     </div>
                   </div>
@@ -4054,7 +4069,7 @@ export const Collections: React.FC = () => {
                   const nextDueInst = orderedUpcoming[0];
                   const todayIst = getIstDateString();
                   const nextDueDateStr = nextDueInst?.dueDate
-                    ? new Date(nextDueInst.dueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+                    ? new Date(nextDueInst.dueDate).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' })
                     : 'Future';
                   const nextDueAmt = Number(nextDueInst?.balanceAmount ?? nextDueInst?.expectedAmount ?? 0);
 
@@ -4105,7 +4120,7 @@ export const Collections: React.FC = () => {
                                 <div className="space-y-1 max-h-32 overflow-y-auto pr-1">
                                   {earlierPendingInsts.map((inst: any, idx: number) => {
                                     const dueStr = inst.dueDate
-                                      ? new Date(inst.dueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+                                      ? new Date(inst.dueDate).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' })
                                       : 'Future';
                                     const instBal = Number(inst.balanceAmount ?? inst.expectedAmount ?? 0);
                                     const isPastDue = Boolean(inst.dueDate && getIstDateString(inst.dueDate) < todayIst);
@@ -4164,7 +4179,7 @@ export const Collections: React.FC = () => {
                             <div className="space-y-1 max-h-52 overflow-y-auto pr-1">
                               {advanceFutureInsts.map((inst: any, idx: number) => {
                                 const dueStr = inst.dueDate
-                                  ? new Date(inst.dueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+                                  ? new Date(inst.dueDate).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' })
                                   : 'Future';
                                 const instBal = Number(inst.balanceAmount ?? inst.expectedAmount ?? 0);
                                 const isNextDue = idx === 0;
@@ -4388,22 +4403,25 @@ export const Collections: React.FC = () => {
                   </select>
                   {!isOffline && paymentMethod === 'BANK_TRANSFER' && (() => {
                     const branchCas = getBranchCurrentAccounts(actionMember?._groupObj?.branchId);
-                    if (branchCas.length === 0) return null;
                     return (
-                      <select
-                        value={selectedCurrentAccountKey || (branchCas[0]._id || branchCas[0].accountNumber)}
-                        onChange={(e) => setSelectedCurrentAccountKey(e.target.value)}
-                        className="mt-2 w-full px-3 py-2 bg-blue-50/70 dark:bg-[#1a120b] border border-blue-300 dark:border-blue-800 rounded-xl font-bold text-xs text-blue-950 dark:text-blue-200 focus:outline-none"
-                      >
-                        {branchCas.map((ca: any, idx: number) => {
-                          const keyVal = ca._id || ca.accountNumber;
-                          return (
-                            <option key={keyVal || idx} value={keyVal}>
-                              {`${ca.label || `CA #${idx + 1}`} — ****${String(ca.accountNumber).slice(-4)} (${ca.accountNumber})`}
-                            </option>
-                          );
-                        })}
-                      </select>
+                      <div className="mt-2 space-y-2">
+                        {branchCas.length > 0 && (
+                          <select
+                            value={selectedCurrentAccountKey || (branchCas[0]._id || branchCas[0].accountNumber)}
+                            onChange={(e) => setSelectedCurrentAccountKey(e.target.value)}
+                            className="w-full px-3 py-2 bg-blue-50/70 dark:bg-[#1a120b] border border-blue-300 dark:border-blue-800 rounded-xl font-bold text-xs text-blue-950 dark:text-blue-200 focus:outline-none"
+                          >
+                            {branchCas.map((ca: any, idx: number) => {
+                              const keyVal = ca._id || ca.accountNumber;
+                              return (
+                                <option key={keyVal || idx} value={keyVal}>
+                                  {`${ca.label || `CA #${idx + 1}`} — ****${String(ca.accountNumber).slice(-4)} (${ca.accountNumber})`}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        )}
+                      </div>
                     );
                   })()}
                 </div>
@@ -4436,7 +4454,7 @@ export const Collections: React.FC = () => {
                             : 'bg-white dark:bg-[#1a120b] text-stone-700 dark:text-stone-300 border-[#ded3be]'
                         }`}
                       >
-                        Return Savings Now
+                        Savings Returned
                       </button>
                       <button
                         type="button"
@@ -4447,7 +4465,7 @@ export const Collections: React.FC = () => {
                             : 'bg-white dark:bg-[#1a120b] text-stone-700 dark:text-stone-300 border-[#ded3be]'
                         }`}
                       >
-                        Hold (Return Later)
+                        Savings Not Returned
                       </button>
                     </div>
                   </div>
@@ -4503,7 +4521,7 @@ export const Collections: React.FC = () => {
                     <span className="text-stone-600 dark:text-stone-400">Method / Date:</span>
                     <span className="font-bold text-stone-800 dark:text-stone-200">
                       {actionMember.lastPaymentMethod || 'CASH'} •{' '}
-                      {actionMember.lastPaymentDate ? new Date(actionMember.lastPaymentDate).toLocaleDateString('en-GB') : '-'}
+                      {actionMember.lastPaymentDate ? new Date(actionMember.lastPaymentDate).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' }) : '-'}
                     </span>
                   </div>
                 </div>
@@ -4613,7 +4631,7 @@ export const Collections: React.FC = () => {
                         : 'bg-white dark:bg-[#1a120b] text-stone-700 dark:text-stone-300 border-[#ded3be]'
                     }`}
                   >
-                    Yes, Return Now
+                    Savings Returned
                   </button>
                   <button
                     type="button"
@@ -4624,7 +4642,7 @@ export const Collections: React.FC = () => {
                         : 'bg-white dark:bg-[#1a120b] text-stone-700 dark:text-stone-300 border-[#ded3be]'
                     }`}
                   >
-                    No, Hold for Later
+                    Savings Not Returned
                   </button>
                 </div>
               </div>
@@ -4854,6 +4872,8 @@ export const Collections: React.FC = () => {
                       const expectedInfo = lookupStaffExpectedInfo(sKey);
                       const expectedSess = sessNum === 2 ? expectedInfo?.session2 : expectedInfo?.session1;
                       const expectedAmt = Number(expectedSess?.total ?? (sessNum === 1 ? expectedInfo?.total : 0) ?? 0);
+                      const expectedGrossAmt = Number(expectedSess?.grossTotal ?? expectedAmt);
+                      const expectedSavingsRefund = Number(expectedSess?.savingsRefundDeduction || 0);
                       const expectedCaAmt = Number(expectedSess?.caTotal || 0);
                       const diffAmt = staffTotal - expectedAmt;
 
@@ -4932,6 +4952,12 @@ export const Collections: React.FC = () => {
                               )}
                             </div>
 
+                            {expectedSavingsRefund > 0 && (
+                              <div className="px-2 py-1 rounded bg-rose-500/20 border border-rose-400/35 text-rose-200 font-mono text-[10px] font-semibold">
+                                Gross ₹{expectedGrossAmt.toLocaleString('en-IN')} − Savings Refund ₹{expectedSavingsRefund.toLocaleString('en-IN')} = Net ₹{expectedAmt.toLocaleString('en-IN')}
+                              </div>
+                            )}
+
                             {sessNum === 1 && Number(expectedInfo?.carriedForwardTotal || 0) > 0 && (
                               <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono pt-0.5">
                                 <span className="px-2 py-0.5 rounded bg-sky-500/20 text-sky-200 border border-sky-400/30">
@@ -4989,6 +5015,20 @@ export const Collections: React.FC = () => {
                                 Reason: {savedEntry.rejectionReason}
                               </p>
                             )}
+                            {(savedEntry?.submittedByName || savedEntry?.remarks) && (
+                              <div className="flex flex-col gap-0.5 text-[10px] text-stone-300 pt-0.5">
+                                {savedEntry?.submittedByName && (
+                                  <span>
+                                    Submitted by: <strong className="text-amber-200">{savedEntry.submittedByName}</strong>
+                                  </span>
+                                )}
+                                {savedEntry?.remarks && (
+                                  <span className="text-stone-200 break-words">
+                                    Remarks: <strong className="text-white">{savedEntry.remarks}</strong>
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </div>
 
                           {isSessionLockedByS1 ? (
@@ -5008,7 +5048,7 @@ export const Collections: React.FC = () => {
                                 <tbody className="divide-y divide-[#ece3d4] dark:divide-[#382316]">
                                   {[500, 200, 100, 50, 20, 10].map((denom) => {
                                     const fieldKey = `notes${denom}` as keyof StaffDenomForm;
-                                    const countVal = form[fieldKey] || 0;
+                                    const countVal = Number(form[fieldKey] || 0);
                                     return (
                                       <tr key={denom} className="hover:bg-[#f6f0e4]/60 dark:hover:bg-[#2c1c12]/60 transition">
                                         <td className="py-2 px-3 text-left">
@@ -5086,13 +5126,13 @@ export const Collections: React.FC = () => {
                                   </tr>
                                   <tr className="hover:bg-[#f6f0e4]/60 dark:hover:bg-[#2c1c12]/60 transition">
                                     <td className="py-2 px-3 text-left">
-                                      <div className="flex flex-col items-start gap-0.5">
+                                      <div className="flex flex-wrap items-center gap-1.5">
                                         <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-100 dark:bg-blue-950/60 text-blue-900 dark:text-blue-300 font-mono font-black text-xs border border-blue-300/50 dark:border-blue-800/50">
                                           CA Acc
                                         </span>
                                         {expectedCaAmt > 0 && (
-                                          <span className="text-[9px] font-mono text-blue-700 dark:text-blue-300">
-                                            Auto CA: ₹{expectedCaAmt.toLocaleString('en-IN')}
+                                          <span className="text-[10px] font-mono font-bold text-blue-700 dark:text-blue-300">
+                                            ({approvalStatus === 'APPROVED' ? 'Approved CA' : 'Pending CA'}: ₹{expectedCaAmt.toLocaleString('en-IN')})
                                           </span>
                                         )}
                                       </div>
@@ -5129,19 +5169,47 @@ export const Collections: React.FC = () => {
                               </table>
 
                               {canEdit && !isApprovedLocked && (
-                                <div className="mt-2 flex justify-end">
-                                  <button
-                                    type="button"
-                                    disabled={saveDenomMutation.isPending}
-                                    onClick={() => handleSaveStaffSession(sessNum, sKey)}
-                                    className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-black cursor-pointer disabled:opacity-50"
-                                  >
-                                    Save {staffObj.name} (S{sessNum})
-                                  </button>
+                                <div className="mt-2 space-y-2">
+                                  {(openRemarksMap[compositeKey] || Boolean(form.remarks)) && (
+                                    <div className="p-2 rounded-lg bg-white dark:bg-[#2c1c12] border border-[#ded3be] dark:border-[#442a1b]">
+                                      <label className="block text-[10px] font-bold text-stone-600 dark:text-stone-300 mb-1">
+                                        Handover Remarks (Optional — e.g. Customer sent to CA)
+                                      </label>
+                                      <input
+                                        type="text"
+                                        value={form.remarks || ''}
+                                        onChange={(e) => handleUpdateStaffField(sKey, sessNum, 'remarks' as any, e.target.value as any)}
+                                        placeholder="Enter remarks..."
+                                        className="w-full px-2.5 py-1 text-xs font-semibold text-stone-900 dark:text-white bg-[#faf6ee] dark:bg-[#1a110a] border border-stone-300 dark:border-[#442a1b] rounded-lg focus:outline-none focus:border-amber-500"
+                                      />
+                                    </div>
+                                  )}
+                                  <div className="flex items-center justify-between gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setOpenRemarksMap(prev => ({
+                                          ...prev,
+                                          [compositeKey]: !prev[compositeKey]
+                                        }))
+                                      }
+                                      className="px-2.5 py-1 bg-stone-100 hover:bg-stone-200 dark:bg-[#2c1c12] dark:hover:bg-[#382316] text-stone-700 dark:text-stone-200 border border-[#ded3be] dark:border-[#442a1b] rounded-lg text-[11px] font-bold cursor-pointer"
+                                    >
+                                      {openRemarksMap[compositeKey] || form.remarks ? 'Remarks' : '+ Add Remarks'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={saveDenomMutation.isPending}
+                                      onClick={() => handleSaveStaffSession(sessNum, sKey)}
+                                      className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-black cursor-pointer disabled:opacity-50"
+                                    >
+                                      Save {staffObj.name} (S{sessNum})
+                                    </button>
+                                  </div>
                                 </div>
                               )}
 
-                              {isManagerOrAdmin && savedEntry && approvalStatus !== 'APPROVED' && (
+                              {canReviewStaffDenom && savedEntry && approvalStatus !== 'APPROVED' && (
                                 <div className="mt-2.5 pt-2.5 border-t border-[#ece3d4] dark:border-[#382316] space-y-2">
                                   <div className="flex items-center justify-between gap-2">
                                     <span className="text-[11px] font-bold text-stone-600 dark:text-stone-300">

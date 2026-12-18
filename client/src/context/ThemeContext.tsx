@@ -15,10 +15,14 @@ const applyThemeToDom = (targetTheme: Theme) => {
       root.style.colorScheme = 'light';
       root.style.backgroundColor = '#fbf9f5';
     }
-    const targetColor = targetTheme === 'dark' ? '#18120e' : '#251b14';
+    const targetColor = targetTheme === 'dark' ? '#18120e' : '#fffdfa';
     document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
       meta.setAttribute('content', targetColor);
     });
+    const statusBarMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+    if (statusBarMeta) {
+      statusBarMeta.setAttribute('content', targetTheme === 'dark' ? 'black-translucent' : 'default');
+    }
   } catch {
     // ignore
   }

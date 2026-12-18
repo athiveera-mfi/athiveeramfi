@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDebounce } from '../hooks/useDebounce';
 import { useScopedState } from '../hooks/useScopedState';
+import { sanitizePhoneInput, validateOptionalPhone10 } from '../utils/phoneValidation';
 import { 
   ClipboardList, 
   Plus, 
@@ -27,7 +28,8 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
-  Trash2
+  Trash2,
+  X
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth, useBranch } from '../context/appContexts';
@@ -281,6 +283,11 @@ export const LoanEnquiries: React.FC = () => {
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.place || !formData.name || !formData.amount || !formData.membersCount) return;
+    const phErr = validateOptionalPhone10(formData.phone, 'Contact Phone Number');
+    if (phErr) {
+      alert(phErr);
+      return;
+    }
     createMutation.mutate(formData);
   };
 
@@ -363,6 +370,11 @@ export const LoanEnquiries: React.FC = () => {
     }
     if (!cur.panNumber || !cur.panNumber.trim()) {
       setKycError(`Member #${activeMemberTab + 1} (${cur.memberName}): PAN Card Number is required.`);
+      return;
+    }
+    const memPhErr = validateOptionalPhone10(cur.phone, `Member #${activeMemberTab + 1} Contact Phone`);
+    if (memPhErr) {
+      setKycError(memPhErr);
       return;
     }
 
@@ -702,7 +714,7 @@ export const LoanEnquiries: React.FC = () => {
 
                   <div className="pt-2 text-[10px] text-stone-500 flex items-center justify-between border-t border-[#ece3d4]">
                     <span>Logged by: <strong className="text-stone-700">{enquiry.staffName}</strong></span>
-                    <span>{new Date(enquiry.createdAt).toLocaleDateString()}</span>
+                    <span>{new Date(enquiry.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>
                   </div>
 
                   {/* Manager Review Box */}
@@ -711,7 +723,7 @@ export const LoanEnquiries: React.FC = () => {
                       <div className="flex items-center justify-between text-[10px] font-bold text-amber-900 mb-1">
                         <span>Manager Visit Decision ({enquiry.reviewedByName || 'Manager'}):</span>
                         {enquiry.reviewedAt && (
-                          <span className="text-stone-500 font-normal">{new Date(enquiry.reviewedAt).toLocaleDateString()}</span>
+                          <span className="text-stone-500 font-normal">{new Date(enquiry.reviewedAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>
                         )}
                       </div>
                       <p className="text-[11px] text-stone-800 leading-relaxed font-medium">{enquiry.managerRemarks}</p>
@@ -923,35 +935,6 @@ export const LoanEnquiries: React.FC = () => {
                         </button>
                       )}
 
-                      {/* Convert KYC_SUBMITTED enquiry to Formal Loan */}
-                      {enquiry.status === 'KYC_SUBMITTED' && !enquiry.convertedToLoanId && cardCaps.canEdit && (() => {
-                        const m0 = enquiry.kyc?.members?.[0];
-                        const params = new URLSearchParams({
-                          action: 'new',
-                          enquiryId: enquiry._id,
-                          name: m0?.memberName || enquiry.name || '',
-                          place: enquiry.place || '',
-                          phone: m0?.phone || enquiry.phone || '',
-                          amount: String(enquiry.amount || ''),
-                          smartCard: m0?.smartCardNumber || enquiry.kyc?.smartCardNumber || '',
-                          aadhar: m0?.aadharNumber || enquiry.kyc?.aadharNumber || '',
-                          voterId: m0?.voterIdNumber || enquiry.kyc?.voterIdNumber || '',
-                          pan: m0?.panNumber || enquiry.kyc?.panNumber || '',
-                          spouse: m0?.spouseName || '',
-                          nominee: m0?.nomineeName || '',
-                          nomineeRel: m0?.nomineeRelationship || 'Spouse'
-                        });
-                        return (
-                          <Link
-                            to={`/loans?${params.toString()}`}
-                            className="w-full py-2 rounded-xl text-xs font-black bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm transition flex items-center justify-center gap-1.5"
-                          >
-                            <ArrowRight className="w-3.5 h-3.5" />
-                            <span>Convert to Formal Loan</span>
-                          </Link>
-                        );
-                      })()}
-
                       {enquiry.convertedToLoanId && (
                         <div className="p-2 rounded-xl bg-sky-50 border border-sky-200 text-center">
                           <span className="text-[11px] text-sky-800 font-bold flex items-center justify-center gap-1.5">
@@ -1033,15 +1016,27 @@ export const LoanEnquiries: React.FC = () => {
 
       {/* CREATE LOAN ENQUIRY MODAL */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-4">
-          <div className="bg-[#fffdfa] border border-[#ded3be] rounded-2xl w-full max-w-md p-6 shadow-2xl relative">
-            <h2 className="text-base font-black text-stone-900 flex items-center gap-2">
-              <ClipboardList className="w-5 h-5 text-amber-700" />
-              <span>New Loan Enquiry Form</span>
-            </h2>
-            <p className="text-xs text-stone-500 mt-1 font-medium">
-              Field lead inquiry. Fill the location and prospect details for manager visit.
-            </p>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-4 overflow-y-auto">
+          <div className="bg-[#fffdfa] border border-[#ded3be] rounded-2xl w-full max-w-md p-6 shadow-2xl relative my-8 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-base font-black text-stone-900 flex items-center gap-2">
+                  <ClipboardList className="w-5 h-5 text-amber-700" />
+                  <span>New Loan Enquiry Form</span>
+                </h2>
+                <p className="text-xs text-stone-500 mt-1 font-medium">
+                  Field lead inquiry. Fill the location and prospect details for manager visit.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCreateModalOpen(false)}
+                className="p-1 text-stone-400 hover:text-stone-700 rounded-lg cursor-pointer"
+                aria-label="Close modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
             <form onSubmit={handleCreateSubmit} className="mt-4 space-y-4">
               <div>
@@ -1065,11 +1060,15 @@ export const LoanEnquiries: React.FC = () => {
                   </label>
                   <input
                     type="number"
-                    min="1"
-                    max="50"
+                    min={1}
+                    max={50}
                     required
-                    value={formData.membersCount}
-                    onChange={(e) => setFormData({ ...formData, membersCount: parseInt(e.target.value) || 1 })}
+                    value={formData.membersCount || ''}
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value, 10);
+                      setFormData({ ...formData, membersCount: Number.isNaN(v) ? 0 : v });
+                    }}
+                    onBlur={() => setFormData(prev => ({ ...prev, membersCount: Math.min(50, Math.max(1, prev.membersCount || 1)) }))}
                     className="w-full bg-white border border-[#ded3be] rounded-xl px-3 py-2 text-xs text-stone-900 focus:outline-hidden focus:border-amber-600 font-medium"
                   />
                 </div>
@@ -1080,10 +1079,10 @@ export const LoanEnquiries: React.FC = () => {
                   </label>
                   <input
                     type="number"
-                    min="1000"
-                    step="1000"
+                    min={1}
+                    step={1}
                     required
-                    value={formData.amount}
+                    value={formData.amount || ''}
                     onChange={(e) => setFormData({ ...formData, amount: parseFloat(e.target.value) || 0 })}
                     className="w-full bg-white border border-[#ded3be] rounded-xl px-3 py-2 text-xs text-stone-900 focus:outline-hidden focus:border-amber-600 font-medium font-mono"
                   />
@@ -1110,9 +1109,12 @@ export const LoanEnquiries: React.FC = () => {
                 </label>
                 <input
                   type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  pattern="[0-9]{10}"
                   placeholder="10-digit mobile number"
                   value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, phone: sanitizePhoneInput(e.target.value) })}
                   className="w-full bg-white border border-[#ded3be] rounded-xl px-3 py-2 text-xs text-stone-900 placeholder-stone-400 focus:outline-hidden focus:border-amber-600 font-mono"
                 />
               </div>
@@ -1153,15 +1155,27 @@ export const LoanEnquiries: React.FC = () => {
 
       {/* MANAGER VISIT DECISION MODAL */}
       {reviewModalEnquiry && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-4">
-          <div className="bg-[#fffdfa] border border-[#ded3be] rounded-2xl w-full max-w-md p-6 shadow-2xl relative">
-            <h2 className="text-base font-black text-stone-900 flex items-center gap-2">
-              <UserCheck className="w-5 h-5 text-amber-700" />
-              <span>Record Manager Visit Decision</span>
-            </h2>
-            <p className="text-xs text-stone-500 mt-1 font-medium">
-              Reviewing enquiry <strong className="text-stone-800">{reviewModalEnquiry.enquiryNo}</strong> for <strong className="text-stone-800">{reviewModalEnquiry.name}</strong> ({reviewModalEnquiry.place}).
-            </p>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-4 overflow-y-auto">
+          <div className="bg-[#fffdfa] border border-[#ded3be] rounded-2xl w-full max-w-md p-6 shadow-2xl relative my-8 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-base font-black text-stone-900 flex items-center gap-2">
+                  <UserCheck className="w-5 h-5 text-amber-700" />
+                  <span>Record Manager Visit Decision</span>
+                </h2>
+                <p className="text-xs text-stone-500 mt-1 font-medium">
+                  Reviewing enquiry <strong className="text-stone-800">{reviewModalEnquiry.enquiryNo}</strong> for <strong className="text-stone-800">{reviewModalEnquiry.name}</strong> ({reviewModalEnquiry.place}).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewModalEnquiry(null)}
+                className="p-1 text-stone-400 hover:text-stone-700 rounded-lg cursor-pointer"
+                aria-label="Close modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
             <form onSubmit={handleReviewSubmit} className="mt-4 space-y-4">
               <div>
@@ -1510,9 +1524,12 @@ export const LoanEnquiries: React.FC = () => {
                           </label>
                           <input
                             type="tel"
+                            inputMode="numeric"
+                            maxLength={10}
+                            pattern="[0-9]{10}"
                             placeholder="10-digit mobile"
                             value={cur.phone || ''}
-                            onChange={(e) => updateCurrentMember('phone', e.target.value)}
+                            onChange={(e) => updateCurrentMember('phone', sanitizePhoneInput(e.target.value))}
                             className="w-full bg-white border border-[#ded3be] rounded-xl px-3 py-2 text-xs text-stone-900 placeholder-stone-400 focus:outline-hidden focus:border-amber-600 font-mono"
                           />
                         </div>
@@ -1578,7 +1595,7 @@ export const LoanEnquiries: React.FC = () => {
                             required
                             placeholder="e.g. 33/G/1234567"
                             value={cur.smartCardNumber}
-                            onChange={(e) => updateCurrentMember('smartCardNumber', e.target.value)}
+                            onChange={(e) => updateCurrentMember('smartCardNumber', e.target.value.toUpperCase())}
                             className="w-full bg-white border border-[#ded3be] rounded-xl px-3 py-2 text-xs text-stone-900 placeholder-stone-400 focus:outline-hidden focus:border-amber-600 font-mono font-bold"
                           />
                         </div>
@@ -1607,7 +1624,7 @@ export const LoanEnquiries: React.FC = () => {
                             required
                             placeholder="e.g. TN/12/345/678901"
                             value={cur.voterIdNumber}
-                            onChange={(e) => updateCurrentMember('voterIdNumber', e.target.value)}
+                            onChange={(e) => updateCurrentMember('voterIdNumber', e.target.value.toUpperCase())}
                             className="w-full bg-white border border-[#ded3be] rounded-xl px-3 py-2 text-xs text-stone-900 placeholder-stone-400 focus:outline-hidden focus:border-amber-600 font-mono font-bold uppercase"
                           />
                         </div>

@@ -46,6 +46,7 @@ const ALL_NAV_ITEMS: Record<string, NavItemConfig> = {
   'bad-debts': { key: 'bad-debts', path: '/bad-debts', label: 'Bad Debts', icon: AlertTriangle },
   'loan-tiers': { key: 'loan-tiers', path: '/loan-tiers', label: 'Loan Tiers', icon: Sliders },
   'master-data': { key: 'master-data', path: '/master-data', label: 'Master Data', icon: Database },
+  logs: { key: 'logs', path: '/logs', label: 'Audit Logs', icon: ClipboardList },
   branches: { key: 'branches', path: '/branches', label: 'Branches', icon: Building2 },
   staff: { key: 'staff', path: '/staff', label: 'Staff', icon: UserCheck }
 };

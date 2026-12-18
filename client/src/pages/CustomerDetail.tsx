@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { sanitizePhoneInput, validateOptionalPhone10, formatGuardianDisplay } from '../utils/phoneValidation';
 import { 
   ArrowLeft, 
   User, 
@@ -12,7 +13,6 @@ import {
   AlertCircle,
   ShieldCheck,
   Edit3,
-  Trash2,
   X,
   ChevronDown,
   ChevronRight
@@ -24,22 +24,22 @@ import { useScopedState } from '../hooks/useScopedState';
 import { extractBranchId, getPageCapabilities } from '../utils/permissions';
 import { SortableTh } from '../components/SortableTh';
 import { useTableSort } from '../utils/tableSort';
-import { getInstallmentUnits, getLoanMonthlyScheduleLabel, isMonthlyLoan } from '../utils/scheduleLabel';
+import { getInstallmentUnits, getLoanMonthlyScheduleLabel, isMonthlyLoan, formatMonthlyScheduleLabel } from '../utils/scheduleLabel';
 import { formatInstallmentStatusLabel, formatLoanStatusLabel } from '../utils/loanStatusLabel';
 import { formatShortLoanNumber, formatProductTierName } from '../utils/loanNumber';
 
 export const CustomerDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { selectedBranchId } = useBranch();
   const { user } = useAuth();
-  const { canEdit: pageCanEdit, canDelete: pageCanDelete } = usePagePermission('customers');
+  const { canEdit: pageCanEdit } = usePagePermission('customers');
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editFormData, setEditFormData] = useState({
     name: '',
     phone: '',
+    guardianRelation: '',
     spouseName: '',
     nomineeName: '',
     nomineeRelationship: 'Spouse',
@@ -83,23 +83,12 @@ export const CustomerDetail: React.FC = () => {
     }
   });
 
-  const deleteCustomerMutation = useMutation({
-    mutationFn: () => api.deleteCustomer(id!),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['customers'] });
-      alert('Customer deleted successfully');
-      navigate('/customers');
-    },
-    onError: (err: any) => {
-      alert(err.message || 'Failed to delete customer');
-    }
-  });
-
   const handleOpenEdit = () => {
     if (!customer) return;
     setEditFormData({
       name: customer.name || '',
       phone: customer.phone || '',
+      guardianRelation: customer.guardianRelation || '',
       spouseName: customer.spouseName || '',
       nomineeName: customer.nomineeName || '',
       nomineeRelationship: customer.nomineeRelationship || 'Spouse',
@@ -123,22 +112,24 @@ export const CustomerDetail: React.FC = () => {
       setEditFormError('Customer name is required');
       return;
     }
-    updateCustomerMutation.mutate(editFormData);
-  };
-
-  const handleDeleteCustomer = () => {
-    if (!customer) return;
-    if (window.confirm(`Are you sure you want to permanently delete customer "${customer.name}" (${customer.customerId})? This action cannot be undone.`)) {
-      deleteCustomerMutation.mutate();
+    const phErr = validateOptionalPhone10(editFormData.phone, 'Primary Phone Number', customer?.phone || '');
+    if (phErr) {
+      setEditFormError(phErr);
+      return;
     }
+    const nomErr = validateOptionalPhone10(editFormData.nomineePhone, 'Nominee Phone', customer?.nomineePhone || '');
+    if (nomErr) {
+      setEditFormError(nomErr);
+      return;
+    }
+    updateCustomerMutation.mutate(editFormData);
   };
 
   const customer = data?.customer;
   const custCaps = customer
     ? getPageCapabilities(user, 'customers', extractBranchId(customer.branchId) || selectedBranchId)
-    : { canEdit: pageCanEdit, canDelete: pageCanDelete };
+    : { canEdit: pageCanEdit, canDelete: false };
   const canEditCustomer = custCaps.canEdit;
-  const canDelete = custCaps.canDelete;
   const loans = data?.loans || [];
   const activeLoan = data?.activeLoan;
 
@@ -250,7 +241,8 @@ export const CustomerDetail: React.FC = () => {
     amount: (p: any) => Number(p.amount || 0),
     paymentMethod: (p: any) => p.paymentMethod || '',
     receiptNumber: (p: any) => p.receiptNumber || '',
-    collector: (p: any) => p.collectorId?.name || p.collectorName || 'Branch Staff',
+    collector: (p: any) =>
+      p.collectorId?.name || p.collectorName || currentLoan?.assignedStaffId?.name || currentLoan?.assignedStaffName || currentLoan?.groupId?.staffName || 'Branch Staff',
     remarks: (p: any) => p.remarks || 'Regular payment'
   });
 
@@ -330,18 +322,6 @@ export const CustomerDetail: React.FC = () => {
               <span>Edit Customer</span>
             </button>
           )}
-
-          {canDelete && (
-            <button
-              onClick={handleDeleteCustomer}
-              disabled={deleteCustomerMutation.isPending}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-xl text-xs border border-rose-300 transition cursor-pointer shadow-xs disabled:opacity-50"
-              title="Delete customer record (Admin only)"
-            >
-              <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-              <span>{deleteCustomerMutation.isPending ? 'Deleting...' : 'Delete Customer'}</span>
-            </button>
-          )}
         </div>
       </div>
 
@@ -413,11 +393,32 @@ export const CustomerDetail: React.FC = () => {
         {/* Active Group Badge */}
         <div className="bg-[#fcf9f2] border border-[#ded3be] p-4 rounded-xl text-right">
           <p className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">Allocated Group</p>
-          <p className="text-sm font-black text-stone-900">{customer.activeGroupId?.name || 'No Active Group'}</p>
-          {customer.activeGroupId && (
-            <p className="text-xs text-amber-800 font-bold uppercase mt-0.5">
-              Route: {customer.activeGroupId.collectionDay}
-            </p>
+          {customer.activeGroupId ? (
+            <>
+              <Link
+                to={`/groups/${customer.activeGroupId._id}`}
+                className="text-sm font-black text-stone-900 hover:text-amber-700 transition block"
+              >
+                {customer.activeGroupId.name}
+              </Link>
+              <div className="flex items-center md:justify-end gap-1.5 mt-0.5 flex-wrap">
+                {Number(customer.activeGroupId.groupCode) >= 9000 && (
+                  <span className="px-1.5 py-0.2 rounded text-[9px] font-black uppercase bg-indigo-100 text-indigo-800">
+                    BL
+                  </span>
+                )}
+                <p className="text-xs text-amber-800 font-bold uppercase">
+                  Route: {customer.activeGroupId.collectionDay}
+                </p>
+                {formatMonthlyScheduleLabel(customer.activeGroupId) && (
+                  <span className="text-[10px] font-bold text-indigo-700">
+                    • {formatMonthlyScheduleLabel(customer.activeGroupId)}
+                  </span>
+                )}
+              </div>
+            </>
+          ) : (
+            <p className="text-sm font-black text-stone-900">No Active Group</p>
           )}
         </div>
       </div>
@@ -474,7 +475,9 @@ export const CustomerDetail: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-1 border-t border-[#ece3d4]">
           <div className="bg-[#faf6ee] p-3 rounded-xl border border-[#ded3be]">
             <span className="text-[10px] font-bold text-stone-500 uppercase block mb-1">Spouse / Father Name</span>
-            <span className="font-bold text-stone-900 text-sm">{customer.spouseName || '—'}</span>
+            <span className="font-bold text-stone-900 text-sm">
+              {formatGuardianDisplay(customer.spouseName, customer.guardianRelation) || '—'}
+            </span>
           </div>
           <div className="bg-[#faf6ee] p-3 rounded-xl border border-[#ded3be]">
             <span className="text-[10px] font-bold text-stone-500 uppercase block mb-1">Nominee & Relationship</span>
@@ -533,7 +536,11 @@ export const CustomerDetail: React.FC = () => {
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {loans.map((l: any) => {
+          {loans.length === 0 ? (
+            <div className="col-span-full glass-card p-6 rounded-xl text-center text-xs text-stone-500">
+              No loan cycles recorded for this customer yet.
+            </div>
+          ) : loans.map((l: any) => {
             const isSelected = effectiveLoanId === l._id;
             return (
               <div
@@ -555,7 +562,9 @@ export const CustomerDetail: React.FC = () => {
                     )}
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                       l.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-800' :
-                      l.status === 'CLOSED' ? 'bg-slate-100 text-slate-600' :
+                      l.status === 'CLOSED' || l.status === 'SETTLED' ? 'bg-slate-100 text-slate-600' :
+                      l.status === 'CLOSED_OD' || l.status === 'OVERDUE' ? 'bg-rose-100 text-rose-800' :
+                      l.status === 'BAD_DEBT' ? 'bg-purple-100 text-purple-900' :
                       'bg-amber-100 text-amber-800'
                     }`}>
                       {formatLoanStatusLabel(l.status)}
@@ -718,12 +727,12 @@ export const CustomerDetail: React.FC = () => {
                         <span className="text-slate-300">—</span>
                       )}
                     </td>
-                    <td className="px-2 py-2 font-bold text-slate-800 whitespace-nowrap">₹{inst.expectedAmount}</td>
-                    <td className="px-2 py-2 text-slate-500 whitespace-nowrap">₹{inst.allocatedPrincipal}</td>
-                    <td className="px-2 py-2 text-slate-500 whitespace-nowrap">₹{inst.allocatedInterest}</td>
-                    <td className="px-2 py-2 text-slate-500 whitespace-nowrap">₹{inst.allocatedSavings}</td>
-                    <td className="px-2 py-2 text-emerald-600 font-semibold whitespace-nowrap">₹{inst.paidAmount}</td>
-                    <td className="px-2 py-2 text-rose-600 font-semibold whitespace-nowrap">₹{inst.balanceAmount}</td>
+                    <td className="px-2 py-2 font-bold text-slate-800 whitespace-nowrap">₹{(inst.expectedAmount ?? 0).toLocaleString('en-IN')}</td>
+                    <td className="px-2 py-2 text-slate-500 whitespace-nowrap">₹{(inst.allocatedPrincipal ?? 0).toLocaleString('en-IN')}</td>
+                    <td className="px-2 py-2 text-slate-500 whitespace-nowrap">₹{(inst.allocatedInterest ?? 0).toLocaleString('en-IN')}</td>
+                    <td className="px-2 py-2 text-slate-500 whitespace-nowrap">₹{(inst.allocatedSavings ?? 0).toLocaleString('en-IN')}</td>
+                    <td className="px-2 py-2 text-emerald-600 font-semibold whitespace-nowrap">₹{(inst.paidAmount ?? 0).toLocaleString('en-IN')}</td>
+                    <td className="px-2 py-2 text-rose-600 font-semibold whitespace-nowrap">₹{(inst.balanceAmount ?? 0).toLocaleString('en-IN')}</td>
                     <td className="px-2 py-2 text-right whitespace-nowrap">
                       <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
                         displayStatus === 'PAID' ? 'bg-emerald-100 text-emerald-800' :
@@ -812,7 +821,7 @@ export const CustomerDetail: React.FC = () => {
         <div className="p-4 bg-[#f6f0e4] border-b border-[#ded3be] flex items-center justify-between">
           <h3 className="text-sm font-black text-stone-900 flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-            <span>Repayment Collections — Cycle {currentLoan?.cycle} ({payments.length})</span>
+            <span>Repayment Collections{currentLoan ? ` — Cycle ${currentLoan.cycle}` : ''} ({payments.length})</span>
           </h3>
         </div>
         <div className="overflow-x-auto">
@@ -833,6 +842,7 @@ export const CustomerDetail: React.FC = () => {
                   <tr key={p._id} className="hover:bg-[#fbf7f0] transition">
                     <td className="px-4 py-2.5 text-stone-700 font-mono font-medium">
                       {new Date(p.paymentDate || p.createdAt).toLocaleDateString('en-IN', {
+                        timeZone: 'Asia/Kolkata',
                         day: '2-digit',
                         month: 'short',
                         year: 'numeric'
@@ -845,7 +855,9 @@ export const CustomerDetail: React.FC = () => {
                       </span>
                     </td>
                     <td className="px-4 py-2.5 font-mono text-stone-600 font-medium">{p.receiptNumber || '-'}</td>
-                    <td className="px-4 py-2.5 text-stone-700 font-medium">{p.collectorId?.name || p.collectorName || 'Branch Staff'}</td>
+                    <td className="px-4 py-2.5 text-stone-700 font-medium">
+                      {p.collectorId?.name || p.collectorName || currentLoan?.assignedStaffId?.name || currentLoan?.assignedStaffName || currentLoan?.groupId?.staffName || 'Branch Staff'}
+                    </td>
                     <td className="px-4 py-2.5 text-stone-500 italic">{p.remarks || 'Regular payment'}</td>
                   </tr>
                 ))
@@ -909,22 +921,38 @@ export const CustomerDetail: React.FC = () => {
                   <div>
                     <label className="block font-bold text-stone-800 mb-1">Primary Phone Number</label>
                     <input
-                      type="text"
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      pattern="[0-9]{10}"
                       value={editFormData.phone}
-                      onChange={(e) => setEditFormData({ ...editFormData, phone: e.target.value })}
-                      placeholder="e.g. 9876543210"
+                      onChange={(e) => setEditFormData({ ...editFormData, phone: sanitizePhoneInput(e.target.value) })}
+                      placeholder="10-digit number"
                       className="w-full px-3 py-2 bg-white border border-[#ded3be] rounded-xl font-mono text-stone-900 focus:outline-none focus:border-amber-600"
                     />
                   </div>
                   <div>
-                    <label className="block font-bold text-stone-800 mb-1">Spouse Name</label>
-                    <input
-                      type="text"
-                      value={editFormData.spouseName}
-                      onChange={(e) => setEditFormData({ ...editFormData, spouseName: e.target.value })}
-                      placeholder="Spouse / Husband Name"
-                      className="w-full px-3 py-2 bg-white border border-[#ded3be] rounded-xl font-medium text-stone-900 focus:outline-none focus:border-amber-600"
-                    />
+                    <label className="block font-bold text-stone-800 mb-1">Husband / Father Name</label>
+                    <div className="flex gap-2">
+                      <select
+                        value={editFormData.guardianRelation}
+                        onChange={(e) => setEditFormData({ ...editFormData, guardianRelation: e.target.value })}
+                        className="w-24 shrink-0 px-2 py-2 bg-white border border-[#ded3be] rounded-xl font-bold text-stone-900 focus:outline-none focus:border-amber-600"
+                      >
+                        <option value="">—</option>
+                        <option value="W/O">W/O</option>
+                        <option value="D/O">D/O</option>
+                        <option value="S/O">S/O</option>
+                        <option value="C/O">C/O</option>
+                      </select>
+                      <input
+                        type="text"
+                        value={editFormData.spouseName}
+                        onChange={(e) => setEditFormData({ ...editFormData, spouseName: e.target.value })}
+                        placeholder="Spouse / Father Name"
+                        className="w-full px-3 py-2 bg-white border border-[#ded3be] rounded-xl font-medium text-stone-900 focus:outline-none focus:border-amber-600"
+                      />
+                    </div>
                   </div>
                   <div>
                     <label className="block font-bold text-stone-800 mb-1">Operational Area / Village</label>
@@ -967,21 +995,35 @@ export const CustomerDetail: React.FC = () => {
                   </div>
                   <div>
                     <label className="block font-bold text-stone-800 mb-1">Relationship</label>
-                    <input
-                      type="text"
+                    <select
                       value={editFormData.nomineeRelationship}
                       onChange={(e) => setEditFormData({ ...editFormData, nomineeRelationship: e.target.value })}
-                      placeholder="e.g. Spouse, Mother, Son"
-                      className="w-full px-3 py-2 bg-white border border-[#ded3be] rounded-xl font-medium text-stone-900 focus:outline-none focus:border-amber-600"
-                    />
+                      className="w-full px-3 py-2 bg-white border border-[#ded3be] rounded-xl font-bold text-stone-900 focus:outline-none focus:border-amber-600"
+                    >
+                      <option value="Spouse">Spouse (Husband / Wife)</option>
+                      <option value="Mother">Mother</option>
+                      <option value="Father">Father</option>
+                      <option value="Son">Son</option>
+                      <option value="Daughter">Daughter</option>
+                      <option value="Brother">Brother</option>
+                      <option value="Sister">Sister</option>
+                      <option value="Other">Other</option>
+                      {editFormData.nomineeRelationship &&
+                        !['Spouse', 'Mother', 'Father', 'Son', 'Daughter', 'Brother', 'Sister', 'Other'].includes(editFormData.nomineeRelationship) && (
+                          <option value={editFormData.nomineeRelationship}>{editFormData.nomineeRelationship}</option>
+                      )}
+                    </select>
                   </div>
                   <div>
                     <label className="block font-bold text-stone-800 mb-1">Nominee Phone</label>
                     <input
-                      type="text"
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      pattern="[0-9]{10}"
                       value={editFormData.nomineePhone}
-                      onChange={(e) => setEditFormData({ ...editFormData, nomineePhone: e.target.value })}
-                      placeholder="Nominee contact number"
+                      onChange={(e) => setEditFormData({ ...editFormData, nomineePhone: sanitizePhoneInput(e.target.value) })}
+                      placeholder="10-digit mobile"
                       className="w-full px-3 py-2 bg-white border border-[#ded3be] rounded-xl font-mono text-stone-900 focus:outline-none focus:border-amber-600"
                     />
                   </div>

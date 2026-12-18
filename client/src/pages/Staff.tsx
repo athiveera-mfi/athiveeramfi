@@ -29,6 +29,7 @@ import {
 } from '../utils/permissions';
 import { GlassTableSkeleton } from '../components/GlassTableSkeleton';
 import { MemoFreeze } from '../components/MemoFreeze';
+import { sanitizePhoneInput, validateOptionalPhone10 } from '../utils/phoneValidation';
 
 const extractId = (val: any): string => {
   if (!val) return '';
@@ -171,6 +172,11 @@ export const Staff: React.FC = () => {
       return;
     }
     if (!createForm.password || !cleanName) return;
+    const phoneErr = validateOptionalPhone10(createForm.phone, 'Contact Phone');
+    if (phoneErr) {
+      alert(phoneErr);
+      return;
+    }
     const effectiveBranchId = isAdmin
       ? (createForm.role === 'MAIN_ADMIN' ? null : createForm.branchId)
       : myBranchId;
@@ -207,6 +213,11 @@ export const Staff: React.FC = () => {
     const cleanUsername = editForm.username.trim().toLowerCase();
     if (!cleanUsername || /\s/.test(cleanUsername)) {
       alert('Please enter a valid username without spaces.');
+      return;
+    }
+    const phoneErr = validateOptionalPhone10(editForm.phone, 'Contact Phone', editingUser?.phone || '');
+    if (phoneErr) {
+      alert(phoneErr);
       return;
     }
     const effectiveRole = isAdmin ? editForm.role : editingUser.role;
@@ -343,7 +354,9 @@ export const Staff: React.FC = () => {
       search === '' || 
       u.name?.toLowerCase().includes(search.toLowerCase()) || 
       u.username?.toLowerCase().includes(search.toLowerCase()) ||
-      u.phone?.includes(search);
+      u.phone?.toLowerCase().includes(search.toLowerCase()) ||
+      u.role?.toLowerCase().includes(search.toLowerCase()) ||
+      u.branchId?.name?.toLowerCase().includes(search.toLowerCase());
     return matchesRole && matchesSearch;
   });
 
@@ -727,7 +740,7 @@ export const Staff: React.FC = () => {
                     type="text"
                     required
                     value={createForm.username}
-                    onChange={(e) => setCreateForm({ ...createForm, username: e.target.value.toLowerCase() })}
+                    onChange={(e) => setCreateForm({ ...createForm, username: e.target.value.replace(/\s+/g, '').toLowerCase() })}
                     placeholder="Enter login username"
                     className="w-full px-3 py-2 bg-[#fcfaf7] dark:bg-[#150e09] border border-[#ded3be] dark:border-[#442a1b] text-slate-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-600 rounded-xl focus:outline-none focus:border-amber-500 lowercase font-mono"
                   />
@@ -780,10 +793,13 @@ export const Staff: React.FC = () => {
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-stone-300 mb-1">Contact Phone</label>
                 <input
-                  type="text"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  pattern="[0-9]{10}"
                   value={createForm.phone}
-                  onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })}
-                  placeholder="+91 9500485596"
+                  onChange={(e) => setCreateForm({ ...createForm, phone: sanitizePhoneInput(e.target.value) })}
+                  placeholder="10-digit mobile"
                   className="w-full px-3 py-2 bg-[#fcfaf7] dark:bg-[#150e09] border border-[#ded3be] dark:border-[#442a1b] text-slate-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-600 rounded-xl font-mono focus:outline-none focus:border-amber-500"
                 />
               </div>
@@ -899,9 +915,13 @@ export const Staff: React.FC = () => {
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-stone-300 mb-1">Contact Phone</label>
                 <input
-                  type="text"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  pattern="[0-9]{10}"
                   value={editForm.phone}
-                  onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                  onChange={(e) => setEditForm({ ...editForm, phone: sanitizePhoneInput(e.target.value) })}
+                  placeholder="10-digit mobile"
                   className="w-full px-3 py-2 bg-[#fcfaf7] dark:bg-[#150e09] border border-[#ded3be] dark:border-[#442a1b] text-slate-900 dark:text-stone-100 rounded-xl font-mono focus:outline-none focus:border-amber-500"
                 />
               </div>

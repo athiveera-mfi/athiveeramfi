@@ -966,9 +966,9 @@ export const Reports: React.FC = () => {
                 On-Route + Off-Route Recoveries = Total Collected
               </span>
             </div>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto max-h-[460px] overflow-y-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#fbf7f0] text-amber-950 font-bold uppercase tracking-wider border-b border-[#ded3be]">
+                <thead className="bg-[#fbf7f0] text-amber-950 font-bold uppercase tracking-wider border-b border-[#ded3be] sticky top-0 z-10">
                   <tr>
                     <SortableTh label="Route Day" sortKey="day" sortState={reportSorts.weeklyDays || null} onSort={(k, d) => toggleReportSort('weeklyDays', k, d)} />
                     <SortableTh label="Groups" sortKey="groupsCount" sortState={reportSorts.weeklyDays || null} onSort={(k, d) => toggleReportSort('weeklyDays', k, d)} align="right" defaultDir="desc" />
@@ -1033,7 +1033,7 @@ export const Reports: React.FC = () => {
                   ))}
                 </tbody>
                 {!isWeeklyLoading && weeklyData?.days?.length > 0 && (
-                  <tfoot className="bg-[#f6f0e4] border-t-2 border-[#ded3be] font-black text-stone-900">
+                  <tfoot className="sticky bottom-0 z-10 bg-[#f6f0e4] border-t-2 border-[#ded3be] font-black text-stone-900 shadow-[0_-1px_4px_rgba(0,0,0,0.08)]">
                     <tr>
                       <td className="px-4 py-2.5 text-xs uppercase tracking-wider">Weekly Total</td>
                       <td className="px-4 py-2.5 text-right">{weeklyData?.summary?.totalScheduledGroups || 0}</td>
@@ -1459,7 +1459,7 @@ export const Reports: React.FC = () => {
                   <option value="ALL">All Statuses</option>
                   <option value="LIVE_OD">Live OD</option>
                   <option value="CLOSED_OD">Closed OD</option>
-                  <option value="BAD_DEBT">Bad Debt</option>
+                  <option value="BAD_DEBT">Bad Debts</option>
                 </select>
               </div>
             </div>
@@ -1492,7 +1492,7 @@ export const Reports: React.FC = () => {
                   </p>
                   <span className="text-[10px] text-stone-500 font-medium">
                     {(pendingData?.summary?.totalLiveOdCount || pendingData?.summary?.totalClosedOdCount || pendingData?.summary?.totalBadDebtsCount)
-                      ? `Live OD: ${pendingData?.summary?.totalLiveOdCount || 0} • Closed OD: ${pendingData?.summary?.totalClosedOdCount || 0} • Bad Debt: ${pendingData?.summary?.totalBadDebtsCount || 0}`
+                      ? `Live OD: ${pendingData?.summary?.totalLiveOdCount || 0} • Closed OD: ${pendingData?.summary?.totalClosedOdCount || 0} • Bad Debts: ${pendingData?.summary?.totalBadDebtsCount || 0}`
                       : 'Pending field follow-up'}
                   </span>
                 </div>
@@ -1514,7 +1514,7 @@ export const Reports: React.FC = () => {
                   </p>
                   <span className="text-[10px] text-amber-900 font-semibold">
                     {(pendingData?.summary?.totalBadDebtsAmount || 0) > 0
-                      ? `Bad Debt Exposure: ₹${(pendingData.summary.totalBadDebtsAmount || 0).toLocaleString('en-IN')}`
+                      ? `Bad Debts Exposure: ₹${(pendingData.summary.totalBadDebtsAmount || 0).toLocaleString('en-IN')}`
                       : 'Immediate escalation required'}
                   </span>
                 </div>
@@ -1529,9 +1529,9 @@ export const Reports: React.FC = () => {
                 Overdue & Delinquent Customer Register ({pendingData?.pendingList?.length || 0})
               </h3>
             </div>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto max-h-[460px] overflow-y-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#fbf7f0] text-amber-950 font-bold uppercase tracking-wider border-b border-[#ded3be]">
+                <thead className="bg-[#fbf7f0] text-amber-950 font-bold uppercase tracking-wider border-b border-[#ded3be] sticky top-0 z-10">
                   <tr>
                     <SortableTh label="Customer & Phone" sortKey="customerName" sortState={reportSorts.pendingEmi || null} onSort={(k, d) => toggleReportSort('pendingEmi', k, d)} />
                     <SortableTh label="Nominee Phone" sortKey="nomineePhone" sortState={reportSorts.pendingEmi || null} onSort={(k, d) => toggleReportSort('pendingEmi', k, d)} />
@@ -1593,7 +1593,7 @@ export const Reports: React.FC = () => {
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <span className={`px-2 py-0.5 rounded text-[10px] font-black border ${badgeCls}`}>
-                            {p.status === 'LIVE_OD' ? 'LIVE OD' : p.status === 'CLOSED_OD' ? 'CLOSED OD' : p.status === 'BAD_DEBT' ? 'BAD DEBT' : (p.status || 'OVERDUE')}
+                            {p.status === 'LIVE_OD' ? 'LIVE OD' : p.status === 'CLOSED_OD' ? 'CLOSED OD' : p.status === 'BAD_DEBT' ? 'BAD DEBTS' : (p.status || 'OVERDUE')}
                           </span>
                         </td>
                         <td className="px-4 py-3">
@@ -1641,7 +1641,9 @@ export const Reports: React.FC = () => {
               row.groupName?.toLowerCase().includes(q) ||
               matchesLoanNumberSearch(row.loanNo, q) ||
               String(row.groupCode || '').toLowerCase().includes(q) ||
-              row.loanDate?.toLowerCase().includes(q)
+              row.loanDate?.toLowerCase().includes(q) ||
+              row.collectionDay?.toLowerCase().includes(q) ||
+              String(row.principalAmt || '').includes(q)
             );
           }
           return true;
@@ -1710,7 +1712,8 @@ export const Reports: React.FC = () => {
                 e.particulars?.toLowerCase().includes(q) ||
                 e.remarks?.toLowerCase().includes(q) ||
                 e.date?.toLowerCase().includes(q) ||
-                e.staffName?.toLowerCase().includes(q)
+                e.staffName?.toLowerCase().includes(q) ||
+                String(e.amount || '').includes(q)
               );
             }
             return true;
@@ -1886,7 +1889,15 @@ export const Reports: React.FC = () => {
               {/* Action Buttons: Export P&L Full Workbook + Export Expenses */}
               <div className="flex items-center gap-2 flex-wrap">
                 <button
-                  onClick={() => handleExport('profit-loss/export', plIsRangeMode ? { startDate: plStartDate, endDate: plEndDate } : {}, 'profit_loss_workbook')}
+                  onClick={() => handleExport('profit-loss/export', {
+                    ...(plIsRangeMode ? { startDate: plStartDate, endDate: plEndDate } : {}),
+                    dayFilter: plDayFilter !== 'ALL' ? plDayFilter : undefined,
+                    search: plSearch.trim() || undefined,
+                    expenseCategory: plExpenseCategory !== 'ALL' ? plExpenseCategory : undefined,
+                    expenseSearch: plExpenseSearch.trim() || undefined,
+                    sortBy: pnlSortCol,
+                    sortDir: pnlSortDir
+                  }, 'profit_loss_workbook')}
                   disabled={!plQueryReady || exportLoading === 'profit-loss/export'}
                   className="inline-flex items-center gap-2 px-4 py-2 bg-[#251b14] hover:bg-[#34271e] text-amber-300 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer whitespace-nowrap disabled:opacity-50"
                 >
@@ -1895,7 +1906,11 @@ export const Reports: React.FC = () => {
                 </button>
 
                 <button
-                  onClick={() => handleExport('expenses/export', plIsRangeMode ? { startDate: plStartDate, endDate: plEndDate } : {}, 'expenses_register')}
+                  onClick={() => handleExport('expenses/export', {
+                    ...(plIsRangeMode ? { startDate: plStartDate, endDate: plEndDate } : {}),
+                    expenseCategory: plExpenseCategory !== 'ALL' ? plExpenseCategory : undefined,
+                    expenseSearch: plExpenseSearch.trim() || undefined
+                  }, 'expenses_register')}
                   disabled={!plQueryReady || exportLoading === 'expenses/export'}
                   className="inline-flex items-center gap-2 px-3.5 py-2 bg-white dark:bg-[#2c1c12] hover:bg-[#faf6ee] dark:hover:bg-[#382419] text-stone-800 dark:!text-amber-200 border border-[#ded3be] dark:border-[#442a1b] rounded-xl text-xs font-bold shadow-xs transition cursor-pointer whitespace-nowrap disabled:opacity-50"
                 >
@@ -1953,7 +1968,7 @@ export const Reports: React.FC = () => {
                     </p>
                     <span className="text-[10px] text-emerald-800 dark:text-emerald-300 font-bold">
                       {(plData?.summary?.badDebtCount || 0) > 0
-                        ? `After Bad Debt (${plData.summary.badDebtCount}): ${formatSignedInr(plData.summary.netProfitAfterBadDebt)}`
+                        ? `After Bad Debts (${plData.summary.badDebtCount}): ${formatSignedInr(plData.summary.netProfitAfterBadDebt)}`
                         : 'Surplus after all overheads'}
                     </span>
                   </div>
@@ -2048,7 +2063,6 @@ export const Reports: React.FC = () => {
                           <option value="THURSDAY">THURSDAY</option>
                           <option value="FRIDAY">FRIDAY</option>
                           <option value="SATURDAY">SATURDAY</option>
-                          <option value="SUNDAY">SUNDAY</option>
                           <option value="MONTHLY">MONTHLY</option>
                         </select>
                       </div>
@@ -2136,7 +2150,7 @@ export const Reports: React.FC = () => {
                               className="flex items-center justify-center gap-1 hover:text-amber-700 cursor-pointer w-full text-center font-bold"
                               title="Sort by Group Number (Front/Reverse)"
                             >
-                              <span>Group #</span>
+                              <span>Group No</span>
                               {pnlSortCol === 'groupCode' ? (
                                 pnlSortDir === 'asc' ? <ArrowUp className="w-3 h-3 text-amber-700" /> : <ArrowDown className="w-3 h-3 text-amber-700" />
                               ) : (
@@ -2335,7 +2349,7 @@ export const Reports: React.FC = () => {
                                 {pnlSortCol === 'sNo' && pnlSortDir === 'desc' ? row.sNo : (safePnlPage - 1) * (pnlPageSize === 'ALL' ? sortedPnlRows.length : pnlPageSize) + idx + 1}
                               </td>
                               <td className="px-2 py-2 text-center border-r border-[#ece3d4] font-bold text-amber-900 dark:text-amber-300 font-sans">
-                                {row.groupCode ? `#${row.groupCode}` : '-'}
+                                {row.groupCode || '-'}
                               </td>
                               <td className="px-3 py-2 font-bold font-sans text-stone-900 border-r border-[#ece3d4] whitespace-nowrap">
                                 {row.customerName}
@@ -2754,15 +2768,15 @@ export const Reports: React.FC = () => {
                   </div>
                   <div className="p-3 rounded-xl bg-[#fbf7f0] dark:bg-[#1a110b] border border-[#ece3d4]">
                     <span className="text-[10px] font-bold text-stone-500 uppercase block">
-                      Bad Debt Loss ({plData?.summary?.badDebtCount || 0} Loans)
+                      Bad Debts Loss ({plData?.summary?.badDebtCount || 0} Loans)
                     </span>
                     <span className="font-mono font-black text-base mt-1 block text-rose-700 dark:text-rose-400">
                       ₹{(plData?.summary?.badDebtLoss || 0).toLocaleString('en-IN')}
                     </span>
-                    <span className="text-[10px] text-stone-500">Unrecovered bad debt principal</span>
+                    <span className="text-[10px] text-stone-500">Unrecovered bad debts principal</span>
                   </div>
                   <div className="p-3 rounded-xl bg-[#fbf7f0] dark:bg-[#1a110b] border border-[#ece3d4]">
-                    <span className="text-[10px] font-bold text-stone-500 uppercase block">Net Profit After Bad Debt</span>
+                    <span className="text-[10px] font-bold text-stone-500 uppercase block">Net Profit After Bad Debts</span>
                     <span className={`font-mono font-black text-base mt-1 block ${(plData?.summary?.netProfitAfterBadDebt ?? plData?.netProfit ?? 0) >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
                       {formatSignedInr(plData?.summary?.netProfitAfterBadDebt ?? plData?.netProfit)}
                     </span>

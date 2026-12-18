@@ -508,9 +508,15 @@ export const LoanTiers: React.FC = () => {
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-[#ece3d4]">
-                                  {tier.slabs?.map((slab, idx) => {
-                                    const durationCount = slab.toWeek - slab.fromWeek + 1;
-                                    const subtotal = durationCount * slab.total;
+                                  {(tier.slabs || []).length === 0 ? (
+                                    <tr>
+                                      <td colSpan={7} className="px-4 py-4 text-center text-stone-500">
+                                        No slabs configured for this tier.
+                                      </td>
+                                    </tr>
+                                  ) : tier.slabs?.map((slab, idx) => {
+                                    const durationCount = Math.max(1, slab.toWeek - slab.fromWeek + 1);
+                                    const subtotal = durationCount * (slab.total || 0);
 
                                     return (
                                       <tr key={idx} className="hover:bg-[#faf6ee] transition font-medium">
@@ -523,16 +529,16 @@ export const LoanTiers: React.FC = () => {
                                           {durationCount} {durationCount === 1 ? tUnit : tPlural}
                                         </td>
                                         <td className="px-4 py-2.5 font-bold text-stone-800">
-                                          ₹{slab.principal.toLocaleString('en-IN')}
+                                          ₹{(slab.principal ?? 0).toLocaleString('en-IN')}
                                         </td>
                                         <td className="px-4 py-2.5 font-bold text-amber-900">
-                                          ₹{slab.interest.toLocaleString('en-IN')}
+                                          ₹{(slab.interest ?? 0).toLocaleString('en-IN')}
                                         </td>
                                         <td className="px-4 py-2.5 font-bold text-emerald-700">
-                                          ₹{slab.savings.toLocaleString('en-IN')}
+                                          ₹{(slab.savings ?? 0).toLocaleString('en-IN')}
                                         </td>
                                         <td className="px-4 py-2.5 font-black text-stone-950">
-                                          ₹{slab.total.toLocaleString('en-IN')}
+                                          ₹{(slab.total ?? 0).toLocaleString('en-IN')}
                                         </td>
                                         <td className="px-4 py-2.5 text-right font-black text-amber-950">
                                           ₹{subtotal.toLocaleString('en-IN')}
@@ -546,12 +552,12 @@ export const LoanTiers: React.FC = () => {
                                     <td className="px-4 py-2.5" colSpan={2}>
                                       TOTALS ({tier.tenureWeeks} {tPlural.toUpperCase()})
                                     </td>
-                                    <td className="px-4 py-2.5">₹{tier.principal.toLocaleString('en-IN')}</td>
-                                    <td className="px-4 py-2.5 text-amber-900">₹{tier.interestAmount.toLocaleString('en-IN')}</td>
-                                    <td className="px-4 py-2.5 text-emerald-800">₹{tier.savingsAmount.toLocaleString('en-IN')}</td>
+                                    <td className="px-4 py-2.5">₹{(tier.principal ?? 0).toLocaleString('en-IN')}</td>
+                                    <td className="px-4 py-2.5 text-amber-900">₹{(tier.interestAmount ?? 0).toLocaleString('en-IN')}</td>
+                                    <td className="px-4 py-2.5 text-emerald-800">₹{(tier.savingsAmount ?? 0).toLocaleString('en-IN')}</td>
                                     <td className="px-4 py-2.5">-</td>
                                     <td className="px-4 py-2.5 text-right text-emerald-900">
-                                      ₹{tier.totalPayable.toLocaleString('en-IN')}
+                                      ₹{(tier.totalPayable ?? 0).toLocaleString('en-IN')}
                                     </td>
                                   </tr>
                                 </tfoot>
@@ -797,7 +803,7 @@ export const LoanTiers: React.FC = () => {
                     <span>
                       Tenure: <strong>{calcTenure} {unitPlural}</strong> &bull; Total Principal Sum:{' '}
                       <strong>₹{calcPrincipalSum.toLocaleString('en-IN')}</strong>{' '}
-                      {isPrincipalMatched ? '✓ Matches' : `⚠️ Mismatch (Expected ₹${formData.principal})`}
+                      {isPrincipalMatched ? '✓ Matches' : `⚠️ Mismatch (Expected ₹${(formData.principal ?? 0).toLocaleString('en-IN')})`}
                     </span>
                   </div>
 
