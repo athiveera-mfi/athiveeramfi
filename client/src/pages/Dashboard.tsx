@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { 
   Users, 
@@ -13,7 +13,9 @@ import {
   PiggyBank,
   RefreshCw,
   ArrowLeftRight,
-  Percent
+  Percent,
+  Calendar,
+  Printer
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth, useBranch } from '../context/appContexts';
@@ -21,21 +23,71 @@ import { usePagePermission } from '../hooks/usePagePermission';
 import { StatCard } from '../components/StatCard';
 import { GlassStatCardSkeleton } from '../components/GlassStatCardSkeleton';
 import { Link } from 'react-router-dom';
+import { getIstDateString } from '../utils/dateUtils';
 
 export const Dashboard: React.FC = () => {
   const { user } = useAuth();
   const { selectedBranchId, selectedBranch } = useBranch();
-  const { canCreate: canCreateLoans } = usePagePermission('loans');
   const { canView: canViewTransfers } = usePagePermission('transfers');
-  const { canView: canViewCollections } = usePagePermission('collections');
+
+  const todayDateStr = getIstDateString();
+  const [selectedDate, setSelectedDate] = useState<string>(todayDateStr);
+  const [isCapturingScreenshot, setIsCapturingScreenshot] = useState(false);
+  const dashboardRef = useRef<HTMLDivElement | null>(null);
+
+  const isHistoricalSelected = Boolean(selectedDate && selectedDate !== todayDateStr);
+  const formattedSelectedDate = selectedDate
+    ? selectedDate.split('-').reverse().join('/')
+    : todayDateStr.split('-').reverse().join('/');
 
   const { data: metricsData, isLoading: loadingMetrics, isFetching, isError, error } = useQuery({
-    queryKey: ['dashboardMetrics', selectedBranchId],
-    queryFn: () => api.getDashboardMetrics({ branchId: selectedBranchId }),
+    queryKey: ['dashboardMetrics', selectedBranchId, selectedDate],
+    queryFn: () => api.getDashboardMetrics({
+      branchId: selectedBranchId,
+      ...(selectedDate ? { date: selectedDate } : {})
+    }),
     placeholderData: keepPreviousData,
-    staleTime: 60000,
-    refetchInterval: 60000
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: isHistoricalSelected ? false : 5 * 60 * 1000
   });
+
+  const handlePrintScreenshot = async () => {
+    const targetEl = dashboardRef.current;
+    if (!targetEl || isCapturingScreenshot) return;
+    setIsCapturingScreenshot(true);
+    try {
+      const { default: html2canvas } = await import('html2canvas-pro');
+      const isDark = document.documentElement.classList.contains('dark');
+      const computedBg = window.getComputedStyle(document.body).backgroundColor;
+      const bgColor = computedBg && computedBg !== 'rgba(0, 0, 0, 0)' && computedBg !== 'transparent'
+        ? computedBg
+        : (isDark ? '#140c08' : '#fbf7f0');
+      const canvas = await html2canvas(targetEl, {
+        scale: Math.min(2, window.devicePixelRatio || 2),
+        useCORS: true,
+        backgroundColor: bgColor,
+        logging: false,
+        onclone: (_doc, clonedEl) => {
+          clonedEl.style.padding = '20px';
+          clonedEl.style.borderRadius = '16px';
+        }
+      });
+      const branchLabel = (!selectedBranchId
+        ? 'All_Branches'
+        : (selectedBranch?.code || selectedBranch?.name || 'Branch'))
+        .replace(/[^A-Za-z0-9_-]+/g, '_');
+      const link = document.createElement('a');
+      link.download = `Dashboard_${branchLabel}_${selectedDate || todayDateStr}.png`;
+      link.href = canvas.toDataURL('image/png');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (err: any) {
+      alert(err?.message || 'Unable to capture dashboard screenshot.');
+    } finally {
+      setIsCapturingScreenshot(false);
+    }
+  };
 
   const metrics = metricsData?.metrics;
   const isInitialLoading = loadingMetrics && !metrics;
@@ -68,21 +120,29 @@ export const Dashboard: React.FC = () => {
   const pendingIncomingTransfers: any[] = metrics?.pendingIncomingTransfers || [];
 
   return (
-    <div className="space-y-6">
+    <div ref={dashboardRef} className="space-y-6">
       {/* Dashboard Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <h2 className="text-2xl font-black text-stone-900 dark:text-white tracking-tight">Executive Financial Dashboard</h2>
             {isFetching && !isInitialLoading && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 backdrop-blur-xs border border-amber-500/30 text-[10px] font-bold text-amber-800 dark:text-amber-300 animate-in fade-in">
+              <span data-html2canvas-ignore="true" className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 backdrop-blur-xs border border-amber-500/30 text-[10px] font-bold text-amber-800 dark:text-amber-300 animate-in fade-in">
                 <RefreshCw className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400 animate-spin" />
                 <span>Syncing live</span>
               </span>
             )}
+            {isHistoricalSelected && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/35 text-[10px] font-extrabold text-sky-900 dark:text-sky-300">
+                <Calendar className="w-3 h-3" />
+                <span>As of {formattedSelectedDate}</span>
+              </span>
+            )}
           </div>
           <p className="text-xs text-stone-500 dark:text-stone-300 font-medium">
-            Real-time portfolio metrics, collections, vault balances, and risk monitoring for{' '}
+            {isHistoricalSelected
+              ? `Historical portfolio snapshot as of ${formattedSelectedDate} for `
+              : 'Real-time portfolio metrics, collections, vault balances, and risk monitoring for '}
             <span className="font-bold text-amber-900 dark:text-amber-400">
               {!selectedBranchId
                 ? 'All Branches (Consolidated)'
@@ -92,29 +152,43 @@ export const Dashboard: React.FC = () => {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {isInitialLoading && (
-            <div className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 dark:bg-amber-400/10 backdrop-blur-xs border border-amber-500/25 text-amber-800 dark:text-amber-300 text-xs font-bold">
+            <div data-html2canvas-ignore="true" className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 dark:bg-amber-400/10 backdrop-blur-xs border border-amber-500/25 text-amber-800 dark:text-amber-300 text-xs font-bold">
               <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
               <span>Loading ledger...</span>
             </div>
           )}
-          {canViewCollections && (
-            <Link
-              to="/collections"
-              className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 font-bold rounded-xl text-xs shadow-md shadow-amber-900/20 transition cursor-pointer"
+          <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-[#221710] border border-[#ded3be] dark:border-amber-900/50 shadow-xs">
+            <Calendar className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
+            <input
+              type="date"
+              value={selectedDate}
+              max={todayDateStr}
+              onChange={(e) => setSelectedDate(e.target.value || todayDateStr)}
+              className="bg-transparent text-xs font-bold text-stone-800 dark:text-amber-100 focus:outline-none cursor-pointer"
+              aria-label="Select Dashboard Date"
+            />
+          </div>
+          {isHistoricalSelected && (
+            <button
+              type="button"
+              onClick={() => setSelectedDate(todayDateStr)}
+              data-html2canvas-ignore="true"
+              className="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/50 dark:hover:bg-amber-800/70 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700/60 text-xs font-bold transition cursor-pointer"
             >
-              <Coins className="w-4 h-4" />
-              <span>Daily Collections</span>
-            </Link>
+              Today
+            </button>
           )}
-          {canCreateLoans && (
-            <Link
-              to="/loans"
-              className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-[#251b14] hover:bg-[#34271e] text-amber-200 border border-amber-800/40 rounded-xl text-xs font-semibold shadow-xs transition cursor-pointer"
-            >
-              <HandCoins className="w-4 h-4 text-amber-400" />
-              <span>New Loan Application</span>
-            </Link>
-          )}
+          <button
+            type="button"
+            onClick={handlePrintScreenshot}
+            disabled={isCapturingScreenshot}
+            data-html2canvas-ignore="true"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-stone-950 font-bold text-xs shadow-xs transition cursor-pointer disabled:opacity-60"
+            title="Download this Dashboard view as a high-resolution PNG screenshot"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>{isCapturingScreenshot ? 'Saving...' : 'Print'}</span>
+          </button>
         </div>
       </div>
 
@@ -277,16 +351,16 @@ export const Dashboard: React.FC = () => {
           ) : (
             <>
               <StatCard
-                title="Today's Collections"
+                title={isHistoricalSelected ? `Collections (${formattedSelectedDate})` : "Today's Collections"}
                 value={`₹${todayActual.toLocaleString('en-IN')}`}
                 subtitle={`Expected: ₹${todayExpected.toLocaleString('en-IN')}`}
                 icon={<Coins className="w-5 h-5" />}
                 color="emerald"
               />
               <StatCard
-                title="Today's Shortfall"
+                title={isHistoricalSelected ? `Shortfall (${formattedSelectedDate})` : "Today's Shortfall"}
                 value={`₹${todayShortfall.toLocaleString('en-IN')}`}
-                subtitle="Uncollected today"
+                subtitle={isHistoricalSelected ? `Uncollected on ${formattedSelectedDate}` : "Uncollected today"}
                 icon={<AlertTriangle className="w-5 h-5" />}
                 color={todayShortfall > 0 ? 'rose' : 'emerald'}
               />

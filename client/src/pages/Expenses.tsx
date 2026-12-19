@@ -388,7 +388,7 @@ export const Expenses: React.FC = () => {
               className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 rounded-xl text-xs font-bold shadow-md shadow-amber-900/20 transition cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>Record Expense</span>
+              <span>Create Expenses</span>
             </button>
           </div>
         )}
@@ -751,14 +751,14 @@ export const Expenses: React.FC = () => {
         </div>
       </div>
 
-      {/* Record Expense Modal */}
+      {/* Create Expenses Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl border border-slate-200">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                 <TrendingDown className="w-5 h-5 text-brand-600" />
-                <span>Record Expense</span>
+                <span>Create Expenses</span>
               </h3>
               <button
                 type="button"
@@ -936,7 +936,7 @@ export const Expenses: React.FC = () => {
                   disabled={createExpenseMutation.isPending}
                   className="px-4 py-2 bg-brand-600 text-white rounded-lg font-bold hover:bg-brand-700 transition"
                 >
-                  {createExpenseMutation.isPending ? 'Saving...' : 'Record Expense'}
+                  {createExpenseMutation.isPending ? 'Saving...' : 'Create Expenses'}
                 </button>
               </div>
             </form>
