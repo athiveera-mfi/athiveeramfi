@@ -32,16 +32,15 @@ export function isOfflineOrNetworkError(err: any): boolean {
   );
 }
 
-const RENDER_BACKEND_API = 'https://athiveera-mfi-new.onrender.com/api';
+const RENDER_BACKEND_API = 'https://athiveera-mfi-api-cf.onrender.com/api';
 
 function getApiBase(): string {
   const envUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
   // If explicitly configured to a real backend URL, use it
-  if (envUrl && !envUrl.includes('netlify.app') && !envUrl.includes('pages.dev') && envUrl !== '/api') {
+  if (envUrl && !envUrl.includes('pages.dev') && envUrl !== '/api') {
     return envUrl.endsWith('/api') ? envUrl : `${envUrl}/api`;
   }
-  // On any hosted domain (Cloudflare Pages, Netlify, custom domain), call Render directly
-  // while localhost dev continues using Vite's /api loopback proxy.
+  // On Cloudflare Pages / custom domains, call Render directly while localhost uses Vite's /api proxy.
   if (typeof window !== 'undefined') {
     const host = window.location.hostname;
     const isLocalHost =
@@ -57,6 +56,17 @@ function getApiBase(): string {
 }
 
 export const API_BASE = getApiBase();
+
+// Pre-warm Render backend while unauthenticated users enter login credentials
+if (
+  typeof window !== 'undefined' &&
+  typeof fetch === 'function' &&
+  API_BASE.startsWith('http') &&
+  navigator.onLine &&
+  !authStorage.getToken()
+) {
+  fetch(`${API_BASE}/health`, { method: 'GET' }).catch(() => {});
+}
 
 let forceRefreshDepth = 0;
 
@@ -359,6 +369,7 @@ export const api = {
   getMasterDataStats: (params?: any) => apiRequest(`/master-data/stats${cleanQuery(params)}`),
   getMasterCustomers: (params?: any) => apiRequest(`/master-data/customers${cleanQuery(params)}`),
   updateMasterCustomer: (id: string, data: any) => apiRequest(`/master-data/customers/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteMasterCustomer: (id: string, cascade?: boolean) => apiRequest(`/master-data/customers/${id}${cascade ? '?cascade=true' : ''}`, { method: 'DELETE' }),
   mergeCustomers: (data: { sourceCustomerId: string; targetCustomerId: string }) => apiRequest('/customers/merge', { method: 'POST', body: JSON.stringify(data) }),
   mergeMasterCustomers: (data: { sourceCustomerId: string; targetCustomerId: string }) => apiRequest('/master-data/customers/merge', { method: 'POST', body: JSON.stringify(data) }),
   autoDeduplicateCustomers: () => apiRequest('/master-data/customers/auto-deduplicate', { method: 'POST' }),
@@ -395,6 +406,7 @@ export const api = {
 
   // Audit Logs (Collection deletion logs - view by Manager/Admin, delete ONLY Admin)
   getLogs: (params?: any) => apiRequest(`/logs${cleanQuery(params)}`),
+  getDeletedRecords: (params?: any) => apiRequest(`/logs/deleted-records${cleanQuery(params)}`),
   deleteLog: (id: string) => apiRequest(`/logs/${id}`, { method: 'DELETE' }),
 
   // Notifications

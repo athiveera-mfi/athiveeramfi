@@ -30,7 +30,10 @@ import {
   CloudDownload,
   AlertTriangle,
   Trash2,
-  MapPin
+  MapPin,
+  Navigation,
+  Loader2,
+  ShieldAlert
 } from 'lucide-react';
 import { api, isOfflineOrNetworkError } from '../services/api';
 import { useBranch, useAuth } from '../context/appContexts';
@@ -61,8 +64,14 @@ import {
   buildGoogleMapsUrl,
   captureStrictCollectionLocation,
   CapturedLocation,
+  getGpsStatus,
+  GpsDeviceStatus,
   isValidLatLng,
-  startBackgroundGpsWatcher
+  promptGpsErrorCard,
+  promptOpenMapsCard,
+  refreshGpsStatus,
+  requestEnableGps,
+  subscribeGpsStatus
 } from '../utils/location';
 import {
   prefetchStaffRoutesForOffline,
@@ -152,10 +161,7 @@ const getTodayWeekday = (): string => {
   })
     .format(new Date())
     .toUpperCase();
-  if (DAYS.includes(todayName)) {
-    return todayName;
-  }
-  return 'MONDAY';
+  return todayName || 'MONDAY';
 };
 
 const getTodayDateString = () => getIstDateString();
@@ -813,7 +819,7 @@ export const Collections: React.FC = () => {
     }),
     enabled: selectedDay !== 'WEEKLY',
     placeholderData: (previousData) => previousData,
-    staleTime: 60 * 1000,
+    staleTime: 5 * 60 * 1000,
     gcTime: 24 * 60 * 60 * 1000,
   });
 
@@ -828,7 +834,7 @@ export const Collections: React.FC = () => {
     }),
     enabled: isManagerOrAdmin && selectedDay === 'WEEKLY',
     placeholderData: (previousData) => previousData,
-    staleTime: 60 * 1000,
+    staleTime: 5 * 60 * 1000,
     gcTime: 24 * 60 * 60 * 1000,
   });
 
@@ -1047,10 +1053,15 @@ export const Collections: React.FC = () => {
     }
   });
 
-  // Keep device's last known GPS location fresh while field staff uses Collections
+  const [gpsStatus, setGpsStatus] = useState<GpsDeviceStatus>(() => getGpsStatus());
+  const [enablingGps, setEnablingGps] = useState(false);
+
+  // Sync live GPS permission / device status so top banner appears only when Location is OFF / blocked / not yet enabled
   useEffect(() => {
     if (!isCollectionStaffRole) return;
-    return startBackgroundGpsWatcher();
+    const unsub = subscribeGpsStatus(setGpsStatus);
+    void refreshGpsStatus();
+    return unsub;
   }, [isCollectionStaffRole]);
 
   // Enforce strict GPS for COLLECTION_STAFF; show non-staff confirmation warning otherwise
@@ -1061,7 +1072,11 @@ export const Collections: React.FC = () => {
     if (isCollectionStaffRole) {
       const gpsRes = await captureStrictCollectionLocation();
       if (gpsRes.error || !gpsRes.location) {
-        alert(gpsRes.error || 'Location is required before marking paid.');
+        await promptGpsErrorCard({
+          title: 'Location Required Before Marking Paid',
+          message: gpsRes.error || 'Location is required before marking paid.',
+          code: gpsRes.errorCode
+        });
         return null;
       }
       return { ok: true, collectionLocation: gpsRes.location };
@@ -2100,6 +2115,71 @@ export const Collections: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {/* Staff GPS Status Banner (visible only for COLLECTION_STAFF when GPS is OFF, blocked, or not yet enabled) */}
+      {isCollectionStaffRole && (gpsStatus === 'prompt' || gpsStatus === 'denied' || gpsStatus === 'off') && (
+        <div
+          className={`rounded-2xl border p-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs ${
+            gpsStatus === 'prompt'
+              ? 'bg-sky-50 border-sky-200 text-sky-950'
+              : 'bg-rose-50 border-rose-200 text-rose-950'
+          }`}
+        >
+          <div className="flex items-start sm:items-center gap-3">
+            <div
+              className={`w-9 h-9 rounded-xl flex items-center justify-center border shrink-0 ${
+                gpsStatus === 'prompt'
+                  ? 'bg-sky-100 border-sky-300 text-sky-700'
+                  : 'bg-rose-100 border-rose-300 text-rose-700'
+              }`}
+            >
+              {gpsStatus === 'denied' ? (
+                <ShieldAlert className="w-4 h-4" />
+              ) : gpsStatus === 'off' ? (
+                <WifiOff className="w-4 h-4" />
+              ) : (
+                <Navigation className="w-4 h-4" />
+              )}
+            </div>
+            <div className="text-xs leading-snug">
+              <p className="font-black">
+                {gpsStatus === 'denied'
+                  ? 'Browser Location Permission is Blocked'
+                  : gpsStatus === 'off'
+                    ? 'Device GPS / Location is Turned OFF'
+                    : 'GPS Location is Not Enabled'}
+              </p>
+              <p className="text-[11px] opacity-85 mt-0.5">
+                {gpsStatus === 'denied'
+                  ? 'Tap the lock/settings icon in your browser bar -> Allow Location, then click Enable GPS.'
+                  : gpsStatus === 'off'
+                    ? 'Turn ON Location / GPS in your phone settings so Paid receipts can be marked.'
+                    : 'Enable GPS now so Paid taps lock location immediately without waiting.'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={enablingGps}
+            onClick={async () => {
+              setEnablingGps(true);
+              try {
+                await requestEnableGps(true);
+              } finally {
+                setEnablingGps(false);
+              }
+            }}
+            className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black text-white shadow-xs transition cursor-pointer shrink-0 disabled:opacity-60 ${
+              gpsStatus === 'prompt'
+                ? 'bg-sky-600 hover:bg-sky-500'
+                : 'bg-rose-600 hover:bg-rose-500'
+            }`}
+          >
+            {enablingGps ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Navigation className="w-3.5 h-3.5" />}
+            <span>{enablingGps ? 'Enabling GPS...' : gpsStatus === 'prompt' ? 'Enable GPS' : 'Retry / Enable GPS'}</span>
+          </button>
+        </div>
+      )}
+
       {/* Header: Title and Quick Action Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -2869,10 +2949,17 @@ export const Collections: React.FC = () => {
                                     href={buildGoogleMapsUrl(row.collectionLocation)}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="inline-flex items-center justify-center p-1 rounded-md bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:bg-sky-100 transition"
+                                    className={`inline-flex items-center gap-1 rounded-md border transition ${
+                                      row.collectionLocation.isCachedFallback
+                                        ? 'px-1.5 py-0.5 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 hover:bg-amber-100'
+                                        : 'justify-center p-1 bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800 hover:bg-sky-100'
+                                    }`}
                                     title={`Receipt Location: ${Number(row.collectionLocation.lat).toFixed(5)}, ${Number(row.collectionLocation.lng).toFixed(5)}${row.collectionLocation.accuracy ? ` (±${Math.round(row.collectionLocation.accuracy)}m)` : ''}${row.collectionLocation.isCachedFallback ? ' • Weak-signal cached' : ''}`}
                                   >
                                     <MapPin className="w-3.5 h-3.5" />
+                                    {row.collectionLocation.isCachedFallback && (
+                                      <span className="text-[9px] font-black uppercase tracking-wide">Weak-signal cached</span>
+                                    )}
                                   </a>
                                 )}
                               </div>
@@ -3446,11 +3533,12 @@ export const Collections: React.FC = () => {
                                       {isValidLatLng(m.customer?.location?.lat, m.customer?.location?.lng) && (
                                         <button
                                           type="button"
-                                          onClick={(e) => {
+                                          onClick={async (e) => {
                                             e.stopPropagation();
                                             const mapsUrl = buildGoogleMapsUrl(m.customer.location);
                                             if (!mapsUrl) return;
-                                            if (window.confirm(`Did you want to open Maps for ${m.customer?.name || 'this customer'}?`)) {
+                                            const openOk = await promptOpenMapsCard(m.customer?.name || 'this customer', m.customer.location);
+                                            if (openOk) {
                                               window.open(mapsUrl, '_blank', 'noopener,noreferrer');
                                             }
                                           }}

@@ -60,30 +60,21 @@ export const Navbar: React.FC = () => {
     enabled: Boolean(user) && isOnline,
     refetchInterval: isOnline ? 5 * 60 * 1000 : false,
     refetchIntervalInBackground: false,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: false,
     refetchOnReconnect: true,
-    staleTime: 60 * 1000,
+    staleTime: 5 * 60 * 1000,
     gcTime: 5 * 60 * 1000,
     networkMode: 'online'
   });
 
   useEffect(() => {
     if (!user || !isOnline) return;
-    const onFocusOrVisible = () => {
-      if (document.visibilityState === 'visible') {
-        void queryClient.refetchQueries({ queryKey: ['notifications'], type: 'active', stale: true });
-      }
-    };
     const onMutationSuccess = () => {
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
       void queryClient.invalidateQueries({ queryKey: ['dashboardMetrics'] });
     };
-    window.addEventListener('focus', onFocusOrVisible);
-    document.addEventListener('visibilitychange', onFocusOrVisible);
     window.addEventListener('app:mutation-success', onMutationSuccess);
     return () => {
-      window.removeEventListener('focus', onFocusOrVisible);
-      document.removeEventListener('visibilitychange', onFocusOrVisible);
       window.removeEventListener('app:mutation-success', onMutationSuccess);
     };
   }, [user, isOnline, queryClient]);
@@ -275,11 +266,20 @@ export const Navbar: React.FC = () => {
         <Link
           to="/collections"
           className="hidden lg:flex items-center gap-2 text-xs font-black bg-[#251b14] text-amber-300 px-3.5 py-1.5 rounded-xl border border-amber-800/60 shadow-xs hover:bg-[#34271e] transition cursor-pointer"
-          title="Open Today's Collection Register"
+          title={todayWeekday === 'SUNDAY' ? 'Sunday (No scheduled weekly route) — Open Collection Register' : "Open Today's Collection Register"}
         >
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="text-[10px] text-amber-400/80 uppercase tracking-wider font-bold">Today Working:</span>
-          <span>{todayWeekday} ROUTE</span>
+          <span className={`w-2 h-2 rounded-full ${todayWeekday === 'SUNDAY' ? 'bg-amber-400' : 'bg-emerald-400 animate-pulse'}`} />
+          {todayWeekday === 'SUNDAY' ? (
+            <>
+              <span className="text-[10px] text-amber-400/80 uppercase tracking-wider font-bold">Today:</span>
+              <span>SUNDAY (NO ROUTE)</span>
+            </>
+          ) : (
+            <>
+              <span className="text-[10px] text-amber-400/80 uppercase tracking-wider font-bold">Today Working:</span>
+              <span>{todayWeekday} ROUTE</span>
+            </>
+          )}
         </Link>
       </div>
 
