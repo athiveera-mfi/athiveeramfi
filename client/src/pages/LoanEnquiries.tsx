@@ -37,6 +37,7 @@ import { extractBranchId, getPageCapabilities } from '../utils/permissions';
 import { Enquiry, EnquiryMemberKYC } from '../types';
 import { LocationInputField } from '../components/CustomerLocationModal';
 import { buildGoogleMapsUrl, formatLocationText, parseLocationInput } from '../utils/location';
+import { uiAlert } from '../utils/uiConfirm';
 
 const GlassEnquiryCardSkeleton: React.FC = () => (
   <div className="glass-skeleton rounded-2xl p-5 space-y-4">
@@ -167,7 +168,7 @@ export const LoanEnquiries: React.FC = () => {
       });
     },
     onError: (err: any) => {
-      alert(err.message || 'Failed to create enquiry');
+      uiAlert(err.message || 'Failed to create enquiry');
     }
   });
 
@@ -180,7 +181,7 @@ export const LoanEnquiries: React.FC = () => {
       setReviewData({ status: 'APPROVED', managerRemarks: '' });
     },
     onError: (err: any) => {
-      alert(err.message || 'Failed to save review');
+      uiAlert(err.message || 'Failed to save review');
     }
   });
 
@@ -289,7 +290,7 @@ export const LoanEnquiries: React.FC = () => {
     if (!formData.place || !formData.name || !formData.amount || !formData.membersCount) return;
     const phErr = validateOptionalPhone10(formData.phone, 'Contact Phone Number');
     if (phErr) {
-      alert(phErr);
+      uiAlert(phErr);
       return;
     }
     createMutation.mutate(formData);
@@ -452,7 +453,7 @@ export const LoanEnquiries: React.FC = () => {
 
   const handleRemoveMember = (idxToRemove: number) => {
     if (kycMembers.length <= 1) {
-      alert('A loan group must have at least 1 member.');
+      uiAlert('A loan group must have at least 1 member.');
       return;
     }
     const memberToRemove = kycMembers[idxToRemove];
