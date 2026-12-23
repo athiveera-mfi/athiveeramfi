@@ -6,7 +6,7 @@ interface StatCardProps {
   subtitle?: React.ReactNode;
   icon: React.ReactNode;
   trend?: string;
-  color?: 'brand' | 'blue' | 'amber' | 'emerald' | 'rose' | 'slate';
+  color?: 'brand' | 'blue' | 'amber' | 'emerald' | 'rose' | 'slate' | 'gold';
 }
 
 export const StatCard: React.FC<StatCardProps> = ({
@@ -19,6 +19,7 @@ export const StatCard: React.FC<StatCardProps> = ({
 }) => {
   const colorStyles = {
     brand: 'bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60 shadow-xs shadow-amber-600/10',
+    gold: 'bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60 shadow-xs shadow-amber-600/10',
     blue: 'bg-orange-50 text-orange-800 border-orange-200/80 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800/60',
     amber: 'bg-yellow-50 text-yellow-800 border-yellow-200/80 dark:bg-yellow-950/40 dark:text-yellow-300 dark:border-yellow-800/60',
     emerald: 'bg-emerald-50 text-emerald-800 border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60',
@@ -28,13 +29,13 @@ export const StatCard: React.FC<StatCardProps> = ({
 
   return (
     <div className="glass-card p-5 rounded-2xl">
-      <div className="flex items-start justify-between">
-        <div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
           <p className="text-[11px] font-black uppercase tracking-wider text-stone-700 dark:text-stone-200 mb-1">{title}</p>
           <p className="text-2xl font-black text-stone-900 dark:text-white tracking-tight">{value}</p>
           {subtitle && <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 font-medium">{subtitle}</p>}
         </div>
-        <div className={`p-2.5 rounded-xl border ${colorStyles[color]}`}>
+        <div className={`p-2.5 rounded-xl border shrink-0 ${colorStyles[color]}`}>
           {icon}
         </div>
       </div>

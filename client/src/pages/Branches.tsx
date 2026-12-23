@@ -7,6 +7,7 @@ import { usePagePermission } from '../hooks/usePagePermission';
 import { BranchCardConfig, EMPTY_COLLECTION_CARD_CONFIG, mergeCardConfig } from '../utils/collectionCardConfig';
 import { sanitizePhoneInput, validateOptionalPhone10 } from '../utils/phoneValidation';
 import { uiConfirm, uiAlert } from '../utils/uiConfirm';
+import { numInputValue, parseNumInput } from '../utils/numberInput';
 
 export const Branches: React.FC = () => {
   const { refreshBranches } = useBranch();
@@ -371,7 +372,7 @@ export const Branches: React.FC = () => {
                       title="Delete Branch (Admin Only)"
                     >
                       <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                      <span>Delete</span>
+                      <span>{deleteBranchMutation.isPending ? 'Deleting...' : 'Delete'}</span>
                     </button>
                   )}
                 </div>
@@ -603,8 +604,9 @@ export const Branches: React.FC = () => {
                   <label className="block font-bold text-slate-700 mb-1">Physical Vault Cash (₹)</label>
                   <input
                     type="number"
-                    value={editBranchForm.cashBalance}
-                    onChange={(e) => setEditBranchForm({ ...editBranchForm, cashBalance: e.target.value === '' ? '' : parseFloat(e.target.value) })}
+                    value={numInputValue(editBranchForm.cashBalance)}
+                    placeholder="0"
+                    onChange={(e) => setEditBranchForm({ ...editBranchForm, cashBalance: e.target.value === '' ? '' : parseNumInput(e, 'float', 0) })}
                     onBlur={() => setEditBranchForm((prev) => ({ ...prev, cashBalance: Number.isFinite(Number(prev.cashBalance)) ? Number(prev.cashBalance) : 0 }))}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold text-emerald-800 focus:outline-none focus:border-amber-600"
                   />
@@ -613,8 +615,9 @@ export const Branches: React.FC = () => {
                   <label className="block font-bold text-slate-700 mb-1">Current Bank Balance (₹)</label>
                   <input
                     type="number"
-                    value={editBranchForm.bankBalance}
-                    onChange={(e) => setEditBranchForm({ ...editBranchForm, bankBalance: e.target.value === '' ? '' : parseFloat(e.target.value) })}
+                    value={numInputValue(editBranchForm.bankBalance)}
+                    placeholder="0"
+                    onChange={(e) => setEditBranchForm({ ...editBranchForm, bankBalance: e.target.value === '' ? '' : parseNumInput(e, 'float', 0) })}
                     onBlur={() => setEditBranchForm((prev) => ({ ...prev, bankBalance: Number.isFinite(Number(prev.bankBalance)) ? Number(prev.bankBalance) : 0 }))}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold text-blue-800 focus:outline-none focus:border-amber-600"
                   />

@@ -246,17 +246,29 @@ html.dark .bg-white\/90 {
 }
 
 html.dark .bg-\[\#f6f0e4\],
+html.dark .bg-\[\#f6efe4\],
 html.dark .bg-\[\#f9f5ed\],
 html.dark .bg-\[\#faf6ee\],
 html.dark .bg-\[\#ece3d4\],
+html.dark .bg-\[\#ece2d0\],
 html.dark .bg-\[\#fbf7f0\],
+html.dark .bg-\[\#fbf9f4\],
 html.dark .bg-\[\#fcf9f2\],
+html.dark .bg-\[\#fcfaf7\],
+html.dark .bg-\[\#fdfaf3\],
+html.dark .bg-\[\#fffaf0\],
 html.dark .bg-\[\#eae0d0\],
 html.dark .bg-\[\#ede3d0\],
 html.dark .bg-\[\#ede3d0\]\/60,
+html.dark .bg-\[\#ede4d3\],
+html.dark .bg-\[\#efe4d2\],
 html.dark .bg-stone-50,
 html.dark .bg-stone-100,
+html.dark .bg-stone-200\/60,
+html.dark .bg-stone-200\/70,
+html.dark .bg-stone-200\/80,
 html.dark .bg-slate-50,
+html.dark .bg-slate-50\/80,
 html.dark .bg-slate-100,
 html.dark .bg-gray-50,
 html.dark .bg-gray-100,
@@ -286,7 +298,10 @@ html.dark .border-zinc-300 {
 
 html.dark input:not([type="checkbox"]):not([type="radio"]),
 html.dark select,
-html.dark textarea {
+html.dark textarea,
+html.dark .disabled\:bg-stone-100:disabled,
+html.dark .disabled\:bg-stone-50:disabled,
+html.dark .disabled\:bg-stone-900:disabled {
   background-color: #2c1c12 !important;
   color: #ffffff !important;
   border-color: #442a1b !important;
@@ -380,6 +395,10 @@ html.dark .hover\:bg-\[\#faf6ee\]:hover,
 html.dark .hover\:bg-\[\#fbf7f0\]:hover,
 html.dark .hover\:bg-\[\#fcf9f2\]:hover,
 html.dark .hover\:bg-\[\#f6f0e4\]:hover,
+html.dark .hover\:bg-\[\#ebdcc4\]:hover,
+html.dark .hover\:bg-\[\#efe4d2\]:hover,
+html.dark .hover\:bg-\[\#e8dcc8\]:hover,
+html.dark .hover\:bg-\[\#ece2d0\]:hover,
 html.dark .hover\:bg-stone-50:hover,
 html.dark .hover\:bg-stone-100:hover,
 html.dark .hover\:bg-slate-50:hover,
@@ -418,11 +437,19 @@ html.dark .bg-emerald-50,
 html.dark .bg-emerald-50\/20,
 html.dark .bg-emerald-50\/30,
 html.dark .bg-emerald-50\/40,
+html.dark .bg-emerald-50\/50,
 html.dark .bg-emerald-50\/60,
+html.dark .bg-emerald-50\/70,
+html.dark .bg-emerald-50\/80,
+html.dark .bg-emerald-50\/90,
+html.dark .bg-emerald-100\/40,
 html.dark .bg-emerald-100\/50,
 html.dark .bg-emerald-100\/60,
 html.dark .bg-emerald-100\/70,
+html.dark .bg-emerald-100\/80,
+html.dark .bg-emerald-100\/90,
 html.dark .bg-emerald-200,
+html.dark .bg-emerald-200\/50,
 html.dark .bg-emerald-200\/80,
 html.dark .bg-\[\#f5f8f5\] {
   background-color: rgba(16, 185, 129, 0.2) !important;
@@ -436,8 +463,15 @@ html.dark .bg-rose-50\/30,
 html.dark .bg-rose-50\/40,
 html.dark .bg-rose-50\/50,
 html.dark .bg-rose-50\/60,
+html.dark .bg-rose-50\/70,
+html.dark .bg-rose-50\/80,
+html.dark .bg-rose-50\/90,
+html.dark .bg-rose-100\/40,
+html.dark .bg-rose-100\/50,
 html.dark .bg-rose-100\/60,
 html.dark .bg-rose-100\/70,
+html.dark .bg-rose-100\/80,
+html.dark .bg-rose-100\/90,
 html.dark .bg-rose-200 {
   background-color: rgba(244, 63, 94, 0.2) !important;
   color: #fda4af !important;
@@ -446,10 +480,15 @@ html.dark .bg-rose-200 {
 
 html.dark .bg-amber-100,
 html.dark .bg-amber-50,
+html.dark .bg-amber-50\/20,
 html.dark .bg-amber-50\/30,
 html.dark .bg-amber-50\/40,
+html.dark .bg-amber-50\/50,
 html.dark .bg-amber-50\/60,
+html.dark .bg-amber-50\/70,
 html.dark .bg-amber-50\/80,
+html.dark .bg-amber-50\/90,
+html.dark .bg-amber-100\/40,
 html.dark .bg-amber-100\/50,
 html.dark .bg-amber-100\/60,
 html.dark .bg-amber-100\/70,
@@ -458,6 +497,8 @@ html.dark .bg-amber-100\/90,
 html.dark .bg-amber-200,
 html.dark .bg-amber-200\/40,
 html.dark .bg-amber-200\/80,
+html.dark .bg-orange-50,
+html.dark .bg-orange-50\/70,
 html.dark .bg-yellow-50,
 html.dark .bg-yellow-100 {
   background-color: rgba(245, 158, 11, 0.2) !important;
@@ -468,9 +509,14 @@ html.dark .bg-yellow-100 {
 html.dark .bg-sky-100,
 html.dark .bg-sky-50,
 html.dark .bg-sky-50\/60,
+html.dark .bg-sky-50\/70,
+html.dark .bg-sky-50\/80,
+html.dark .bg-sky-50\/90,
 html.dark .bg-sky-100\/70,
 html.dark .bg-blue-100,
-html.dark .bg-blue-50 {
+html.dark .bg-blue-50,
+html.dark .bg-blue-50\/70,
+html.dark .bg-blue-50\/90 {
   background-color: rgba(14, 165, 233, 0.2) !important;
   color: #7dd3fc !important;
   border-color: rgba(14, 165, 233, 0.4) !important;
@@ -478,6 +524,8 @@ html.dark .bg-blue-50 {
 
 html.dark .bg-indigo-100,
 html.dark .bg-indigo-50,
+html.dark .bg-indigo-50\/70,
+html.dark .bg-indigo-50\/90,
 html.dark .bg-indigo-100\/70 {
   background-color: rgba(99, 102, 241, 0.22) !important;
   color: #a5b4fc !important;

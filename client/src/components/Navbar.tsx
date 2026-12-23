@@ -164,9 +164,13 @@ export const Navbar: React.FC = () => {
           branchId: selectedBranchId || String(user.branchId || '')
         });
       }
-      void refreshUser();
-      refreshBranches();
-      await withForceRefresh(() => queryClient.invalidateQueries());
+      await withForceRefresh(async () => {
+        await Promise.all([
+          Promise.resolve(refreshUser()),
+          Promise.resolve(refreshBranches()),
+          queryClient.invalidateQueries()
+        ]);
+      });
       if ('serviceWorker' in navigator) {
         const reg = await navigator.serviceWorker.getRegistration();
         if (reg) await reg.update();
@@ -377,11 +381,12 @@ export const Navbar: React.FC = () => {
                     {notifUnreadCount > 0 && (
                       <button
                         type="button"
+                        disabled={markAllNotifReadMutation.isPending}
                         onClick={() => markAllNotifReadMutation.mutate()}
-                        className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 dark:text-amber-300 hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 dark:text-amber-300 hover:underline cursor-pointer disabled:opacity-50"
                       >
                         <CheckCheck className="w-3 h-3" />
-                        <span>Mark all read</span>
+                        <span>{markAllNotifReadMutation.isPending ? 'Marking...' : 'Mark all read'}</span>
                       </button>
                     )}
                     {isMainAdmin && notifications.some((n: any) => !n.isLivePendingTransfer) && (
@@ -405,7 +410,7 @@ export const Navbar: React.FC = () => {
                         title="Main Admin only: delete all notifications for all users"
                       >
                         <Trash2 className="w-3 h-3" />
-                        <span>Delete all</span>
+                        <span>{deleteAllNotifsForAllMutation.isPending ? 'Deleting...' : 'Delete all'}</span>
                       </button>
                     )}
                   </div>
@@ -445,6 +450,7 @@ export const Navbar: React.FC = () => {
                           <div className="flex items-center gap-1.5 shrink-0 self-center">
                             <button
                               type="button"
+                              disabled={markNotifReadMutation.isPending}
                               onClick={() => {
                                 if (!n.isRead && !n.isLivePendingTransfer) {
                                   markNotifReadMutation.mutate(nId);
@@ -452,9 +458,9 @@ export const Navbar: React.FC = () => {
                                 setIsNotifOpen(false);
                                 if (n.link) navigate(n.link);
                               }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#251b14] hover:bg-amber-900 dark:bg-amber-600 dark:hover:bg-amber-500 text-amber-200 dark:text-stone-950 text-[10px] font-black cursor-pointer transition"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#251b14] hover:bg-amber-900 dark:bg-amber-600 dark:hover:bg-amber-500 text-amber-200 dark:text-stone-950 text-[10px] font-black cursor-pointer transition disabled:opacity-50"
                             >
-                              <span>Open</span>
+                              <span>{markNotifReadMutation.isPending ? 'Opening...' : 'Open'}</span>
                               <ExternalLink className="w-2.5 h-2.5" />
                             </button>
                             {isMainAdmin && !n.isLivePendingTransfer && (

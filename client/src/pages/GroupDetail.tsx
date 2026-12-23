@@ -9,7 +9,7 @@ import { extractBranchId, getPageCapabilities } from '../utils/permissions';
 import { SortableTh } from '../components/SortableTh';
 import { useTableSort } from '../utils/tableSort';
 import { formatMonthlyScheduleLabel } from '../utils/scheduleLabel';
-import { formatShortLoanNumber } from '../utils/loanNumber';
+import { formatShortCustomerId, formatShortLoanNumber } from '../utils/loanNumber';
 import { sanitizePhoneInput, validateOptionalPhone10 } from '../utils/phoneValidation';
 
 export const GroupDetail: React.FC = () => {
@@ -67,6 +67,13 @@ export const GroupDetail: React.FC = () => {
 
   const handleOpenEdit = () => {
     if (!group) return;
+    const rawSid = group.staffId?._id ? String(group.staffId._id) : (group.staffId ? String(group.staffId) : '');
+    const rawSname = String(group.staffName || '').trim();
+    const matchedByName = !rawSid && rawSname
+      ? staffUsers.find(
+          (u: any) => String(u.name || '').trim().toLowerCase() === rawSname.toLowerCase()
+        )
+      : null;
     setEditGroupForm({
       name: group.name || '',
       groupCode: group.groupCode || 1,
@@ -74,8 +81,8 @@ export const GroupDetail: React.FC = () => {
       headName: group.headName || '',
       headPhone: group.headPhone || '',
       area: group.area || '',
-      staffId: group.staffId?._id ? String(group.staffId._id) : (group.staffId ? String(group.staffId) : ''),
-      staffName: group.staffName || '',
+      staffId: rawSid || (matchedByName ? String(matchedByName._id) : ''),
+      staffName: matchedByName?.name || group.staffName || '',
       cycle: group.cycle || 1,
       status: group.status || 'LIVE'
     });
@@ -406,7 +413,7 @@ export const GroupDetail: React.FC = () => {
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-stone-700 font-bold">{m.customerId || '—'}</td>
+                      <td className="px-4 py-3.5 font-mono text-stone-700 font-bold" title={m.customerId}>{formatShortCustomerId(m.customerId) || '—'}</td>
                       <td className="px-4 py-3.5">
                         {(() => {
                           const nomName = (m.nomineeName || memberLoan?.nomineeName || m.spouseName || memberLoan?.spouseName || '').trim();
@@ -590,28 +597,36 @@ export const GroupDetail: React.FC = () => {
 
                 <div>
                   <label className="block font-bold text-stone-800 mb-1">Staff Collector</label>
-                  <select
-                    value={editGroupForm.staffId || (editGroupForm.staffName ? '__LEGACY__' : '')}
-                    onChange={(e) => {
-                      const nextId = e.target.value;
-                      if (nextId === '__LEGACY__') return;
-                      const matched = (staffUsersData?.users || []).find((u: any) => String(u._id) === nextId);
-                      setEditGroupForm({
-                        ...editGroupForm,
-                        staffId: nextId,
-                        staffName: matched?.name || ''
-                      });
-                    }}
-                    className="w-full px-3 py-2 bg-white border border-[#ded3be] rounded-xl font-bold text-stone-900 focus:outline-none focus:border-amber-600"
-                  >
-                    <option value="">-- Unassigned --</option>
-                    {!editGroupForm.staffId && editGroupForm.staffName && (
-                      <option value="__LEGACY__">{editGroupForm.staffName} (Unlinked)</option>
-                    )}
-                    {staffUsers.map((u: any) => (
-                      <option key={u._id} value={u._id}>{u.name}</option>
-                    ))}
-                  </select>
+                  {(() => {
+                    const matchedByName = !editGroupForm.staffId && editGroupForm.staffName
+                      ? staffUsers.find((u: any) => String(u.name || '').trim().toLowerCase() === String(editGroupForm.staffName || '').trim().toLowerCase())
+                      : null;
+                    const resolvedStaffId = editGroupForm.staffId || (matchedByName ? String(matchedByName._id) : '');
+                    return (
+                      <select
+                        value={resolvedStaffId || (editGroupForm.staffName ? '__LEGACY__' : '')}
+                        onChange={(e) => {
+                          const nextId = e.target.value;
+                          if (nextId === '__LEGACY__') return;
+                          const matched = staffUsers.find((u: any) => String(u._id) === nextId);
+                          setEditGroupForm({
+                            ...editGroupForm,
+                            staffId: nextId,
+                            staffName: matched?.name || ''
+                          });
+                        }}
+                        className="w-full px-3 py-2 bg-white border border-[#ded3be] rounded-xl font-bold text-stone-900 focus:outline-none focus:border-amber-600"
+                      >
+                        <option value="">-- Unassigned --</option>
+                        {!resolvedStaffId && editGroupForm.staffName && (
+                          <option value="__LEGACY__">{editGroupForm.staffName} (Unlinked)</option>
+                        )}
+                        {staffUsers.map((u: any) => (
+                          <option key={u._id} value={u._id}>{u.name}</option>
+                        ))}
+                      </select>
+                    );
+                  })()}
                 </div>
 
                 <div>

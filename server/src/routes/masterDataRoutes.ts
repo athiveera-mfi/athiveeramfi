@@ -15,16 +15,29 @@ import { attachBranchRef, findTenantForId, getCachedActiveBranches, mapAcrossUse
 import { authenticate } from '../middleware/auth';
 import { assertBranchActionPermission, enforceBranchScope, requirePagePermission } from '../middleware/roles';
 import { getUserPagePermission, hasMinPermission } from '../utils/permissions';
-import { normalizeGuardianRelation, validatePhone10 } from '../utils/phoneValidation';
+import {
+  normalizeGuardianRelation,
+  validatePhone10,
+  validateAadhaar12,
+  validateSmartCard12,
+  validatePan10
+} from '../utils/phoneValidation';
 import { parseExcelDate } from '../utils/dateUtils';
-import { calculateInstallmentDueDate } from '../services/loanCalculator';
+import { applyLoanTierAndBalanceGuard, calculateInstallmentDueDate } from '../services/loanCalculator';
 import { getNextReceiptNumber } from '../services/receiptService';
+import { updateCustomerIdAndSyncLoans } from '../services/customerService';
 import { invalidateLedgerCache } from './cashbookRoutes';
 import { invalidateDashboardCache } from './dashboardRoutes';
 import { hardDeleteAndRevertPayment } from './collectionRoutes';
 import { adjustBranchCurrentAccountBalance, recordSavingsReturnRefundOnClosure } from '../services/cashbookService';
 import { ACTIVE_PORTFOLIO_STATUSES, resolveOverdueLoanStatus } from '../utils/loanStatus';
-import { buildLoanNumberSearchRegex, formatShortLoanNumber } from '../utils/loanNumberSearch';
+import {
+  buildCustomerIdSearchRegex,
+  buildLoanNumberSearchRegex,
+  formatShortCustomerId,
+  formatShortLoanNumber,
+  resolveAndValidateLoanNumberInput
+} from '../utils/loanNumberSearch';
 import { diffAuditFields, formatAuditFieldValue, recordDbAuditLog, archiveDeletedRecord } from '../utils/auditLogger';
 import {
   CUSTOMER_MERGE_FIELDS,
@@ -50,6 +63,13 @@ router.get('/stats', async (req: Request, res: Response) => {
     }
 
     const fetchBranchStats = async (bQuery: any) => {
+      const disbursedStatuses = ['DISBURSED', 'ACTIVE', 'OVERDUE', 'LIVE_OD', 'CLOSED_OD', 'CLOSED', 'SETTLED', 'BAD_DEBT'];
+      const matchStage = [{
+        $match: {
+          status: { $in: disbursedStatuses },
+          ...(bQuery.branchId ? { branchId: new mongoose.Types.ObjectId(String(bQuery.branchId)) } : {})
+        }
+      }];
       const [
         totalCustomers,
         activeCustomers,
@@ -60,7 +80,8 @@ router.get('/stats', async (req: Request, res: Response) => {
         totalGroups,
         totalInstallments,
         totalPayments,
-        totalCashTransactions
+        totalCashTransactions,
+        loanAgg
       ] = await Promise.all([
         Customer.countDocuments(bQuery),
         Customer.countDocuments({ ...bQuery, status: 'ACTIVE' }),
@@ -71,27 +92,19 @@ router.get('/stats', async (req: Request, res: Response) => {
         Group.countDocuments(bQuery),
         Installment.countDocuments(bQuery.branchId ? { branchId: bQuery.branchId } : {}),
         Payment.countDocuments(bQuery.branchId ? { branchId: bQuery.branchId } : {}),
-        CashTransaction.countDocuments(bQuery.branchId ? { branchId: bQuery.branchId } : {})
-      ]);
-
-      const disbursedStatuses = ['DISBURSED', 'ACTIVE', 'OVERDUE', 'LIVE_OD', 'CLOSED_OD', 'CLOSED', 'SETTLED', 'BAD_DEBT'];
-      const matchStage = [{
-        $match: {
-          status: { $in: disbursedStatuses },
-          ...(bQuery.branchId ? { branchId: new mongoose.Types.ObjectId(String(bQuery.branchId)) } : {})
-        }
-      }];
-      const loanAgg = await Loan.aggregate([
-        ...matchStage,
-        {
-          $group: {
-            _id: null,
-            totalPrincipal: { $sum: '$principal' },
-            totalContractual: { $sum: '$totalPayable' },
-            totalPaid: { $sum: '$totalPaid' },
-            totalOutstanding: { $sum: '$outstandingTotal' }
+        CashTransaction.countDocuments(bQuery.branchId ? { branchId: bQuery.branchId } : {}),
+        Loan.aggregate([
+          ...matchStage,
+          {
+            $group: {
+              _id: null,
+              totalPrincipal: { $sum: '$principal' },
+              totalContractual: { $sum: '$totalPayable' },
+              totalPaid: { $sum: '$totalPaid' },
+              totalOutstanding: { $sum: '$outstandingTotal' }
+            }
           }
-        }
+        ])
       ]);
 
       const fin = loanAgg[0] || {
@@ -176,7 +189,7 @@ router.get('/stats', async (req: Request, res: Response) => {
       }
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
   }
 });
 
@@ -197,11 +210,12 @@ router.get('/customers', async (req: Request, res: Response) => {
     if (search && String(search).trim()) {
       const trimmed = String(search).trim();
       const searchRegex = new RegExp(trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      const custIdSearchRegex = buildCustomerIdSearchRegex(trimmed);
       const digitsOnly = trimmed.replace(/\D/g, '');
       const orClauses: any[] = [
         { name: searchRegex },
         { phone: searchRegex },
-        { customerId: searchRegex },
+        { customerId: custIdSearchRegex },
         { area: searchRegex },
         { address: searchRegex },
         { spouseName: searchRegex },
@@ -288,7 +302,7 @@ router.get('/customers', async (req: Request, res: Response) => {
       }
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
   }
 });
 
@@ -330,13 +344,47 @@ router.put('/customers/:id', requirePagePermission('master-data', 'EDIT'), async
       }
       req.body.nomineePhone = nomCheck.value;
     }
+    if (req.body.aadharNumber !== undefined) {
+      const aadharCheck = validateAadhaar12(req.body.aadharNumber, { existingValue: customer.aadharNumber });
+      if (!aadharCheck.ok) {
+        res.status(400).json({ success: false, message: aadharCheck.message });
+        return;
+      }
+      req.body.aadharNumber = aadharCheck.value;
+    }
+    if (req.body.smartCardNumber !== undefined) {
+      const scCheck = validateSmartCard12(req.body.smartCardNumber, { existingValue: customer.smartCardNumber });
+      if (!scCheck.ok) {
+        res.status(400).json({ success: false, message: scCheck.message });
+        return;
+      }
+      req.body.smartCardNumber = scCheck.value;
+    }
+    if (req.body.panNumber !== undefined) {
+      const panCheck = validatePan10(req.body.panNumber, { existingValue: customer.panNumber });
+      if (!panCheck.ok) {
+        res.status(400).json({ success: false, message: panCheck.message });
+        return;
+      }
+      req.body.panNumber = panCheck.value;
+    }
 
     if (req.body.guardianRelation !== undefined) {
       req.body.guardianRelation = normalizeGuardianRelation(req.body.guardianRelation);
     }
 
     const beforeCust = customer.toObject ? customer.toObject() : { ...customer };
+    let customerIdChanged = false;
     const updatedCustomer = await withTenant(located.tenant, async () => {
+      if (req.body?.customerId !== undefined) {
+        const cidRes = await updateCustomerIdAndSyncLoans(customer, req.body.customerId);
+        if (cidRes.errorStatus) {
+          const err: any = new Error(cidRes.errorMessage || 'Invalid Customer ID');
+          err.statusCode = cidRes.errorStatus;
+          throw err;
+        }
+        customerIdChanged = cidRes.changed;
+      }
       for (const f of updatableFields) {
         if (req.body[f] !== undefined) {
           customer[f] = req.body[f];
@@ -344,12 +392,15 @@ router.put('/customers/:id', requirePagePermission('master-data', 'EDIT'), async
       }
       await customer.save();
 
-      if (req.body.name !== undefined || req.body.phone !== undefined || req.body.spouseName !== undefined || req.body.guardianRelation !== undefined) {
+      if (req.body.name !== undefined || req.body.phone !== undefined || req.body.spouseName !== undefined || req.body.guardianRelation !== undefined || req.body.nomineeName !== undefined || req.body.nomineePhone !== undefined || req.body.area !== undefined) {
         const loanUpdates: any = {};
         if (req.body.name !== undefined) loanUpdates.customerName = customer.name;
         if (req.body.phone !== undefined) loanUpdates.customerPhone = customer.phone;
         if (req.body.spouseName !== undefined) loanUpdates.spouseName = customer.spouseName;
         if (req.body.guardianRelation !== undefined) loanUpdates.guardianRelation = customer.guardianRelation || '';
+        if (req.body.nomineeName !== undefined) loanUpdates.nomineeName = customer.nomineeName || '';
+        if (req.body.nomineePhone !== undefined) loanUpdates.nomineePhone = customer.nomineePhone || '';
+        if (req.body.area !== undefined) loanUpdates.area = customer.area || '';
         if (Object.keys(loanUpdates).length > 0) {
           await Loan.updateMany({ customerId: customer._id }, { $set: loanUpdates });
         }
@@ -361,9 +412,12 @@ router.put('/customers/:id', requirePagePermission('master-data', 'EDIT'), async
       return customer;
     });
 
-    await invalidateDashboardCache(customer.branchId);
+    await invalidateDashboardCache(customer.branchId, undefined, {
+      slices: customerIdChanged ? ['portfolio', 'todayRoute'] : ['portfolio']
+    });
     const afterCust = updatedCustomer.toObject ? updatedCustomer.toObject() : { ...updatedCustomer };
     const custChanges = diffAuditFields(beforeCust, afterCust, [
+      { field: 'customerId', label: 'Customer ID' },
       { field: 'name', label: 'Name' },
       { field: 'phone', label: 'Phone' },
       { field: 'guardianRelation', label: 'Relation' },
@@ -388,7 +442,7 @@ router.put('/customers/:id', requirePagePermission('master-data', 'EDIT'), async
         actionType: 'MASTER_CUSTOMER_EDITED',
         entityType: 'CUSTOMER',
         recordId: customer._id,
-        entityLabel: updatedCustomer.customerId || updatedCustomer.name,
+        entityLabel: formatShortCustomerId(updatedCustomer.customerId) || updatedCustomer.name,
         req,
         fieldChanges: custChanges,
         customerId: updatedCustomer._id,
@@ -399,7 +453,7 @@ router.put('/customers/:id', requirePagePermission('master-data', 'EDIT'), async
     }
     res.json({ success: true, customer: updatedCustomer, message: 'Customer profile updated successfully' });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
   }
 });
 
@@ -507,7 +561,7 @@ router.post('/customers/auto-deduplicate', requirePagePermission('master-data', 
 
         remainingTotal += await Customer.countDocuments({ branchId: branch._id });
       });
-      await invalidateDashboardCache(bId);
+      await invalidateDashboardCache(bId, undefined, { slices: ['portfolio'] });
     }
 
     if (mergedCount > 0 && branchesToRun[0]?._id) {
@@ -538,7 +592,7 @@ router.post('/customers/auto-deduplicate', requirePagePermission('master-data', 
       remainingTotal
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
   }
 });
 
@@ -619,7 +673,7 @@ router.get('/loans', async (req: Request, res: Response) => {
       }
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
   }
 });
 
@@ -636,16 +690,35 @@ router.put('/loans/:id', requirePagePermission('master-data', 'EDIT'), async (re
     const oldDisbursedDate = loan.disbursedDate;
     const beforeLoan = loan.toObject ? loan.toObject() : { ...loan };
     const updatedLoan = await withTenant(located.tenant, async () => {
+      const oldLoanNumber = loan.loanNumber;
       const fields = [
-        'loanNumber', 'principal', 'interestAmount', 'docCharges', 'savingsAmount',
-        'totalPayable', 'outstandingTotal', 'totalPaid', 'tenureWeeks', 'status',
-        'cycle', 'collectionDay', 'assignedStaffName', 'notes'
+        'status', 'cycle', 'collectionDay',
+        'repaymentFrequency', 'loanCategory', 'assignedStaffName', 'notes'
       ];
 
       for (const f of fields) {
         if (req.body[f] !== undefined) {
           loan[f] = req.body[f];
         }
+      }
+      if (req.body.loanNumber !== undefined) {
+        const lnRes = resolveAndValidateLoanNumberInput(req.body.loanNumber, loan.loanNumber, 'ATH-PL-');
+        if (!lnRes.ok) {
+          const err: any = new Error(lnRes.errorMessage);
+          err.statusCode = lnRes.errorStatus;
+          throw err;
+        }
+        if (lnRes.canonicalLoanNumber !== loan.loanNumber) {
+          const dupLoan = await Loan.exists({ loanNumber: lnRes.canonicalLoanNumber, _id: { $ne: loan._id } });
+          if (dupLoan) {
+            const err: any = new Error(
+              `Loan Account ${formatShortLoanNumber(lnRes.canonicalLoanNumber)} already exists in this branch.`
+            );
+            err.statusCode = 400;
+            throw err;
+          }
+        }
+        loan.loanNumber = lnRes.canonicalLoanNumber;
       }
       if (req.body.disbursedDate) {
         loan.disbursedDate = parseExcelDate(req.body.disbursedDate);
@@ -681,32 +754,25 @@ router.put('/loans/:id', requirePagePermission('master-data', 'EDIT'), async (re
         }
       }
 
-      // Auto-recompute totalPayable / outstandingTotal if principal/interest/savings changed without explicit totalPayable
-      if (
-        req.body.totalPayable === undefined &&
-        (req.body.principal !== undefined || req.body.interestAmount !== undefined || req.body.savingsAmount !== undefined)
-      ) {
-        loan.totalPayable = Number(loan.principal || 0) + Number(loan.interestAmount || 0) + Number(loan.savingsAmount || 0);
-      }
-      if (
-        req.body.outstandingTotal === undefined &&
-        (req.body.principal !== undefined || req.body.interestAmount !== undefined || req.body.savingsAmount !== undefined || req.body.totalPayable !== undefined || req.body.totalPaid !== undefined)
-      ) {
-        loan.outstandingTotal = Math.max(0, Number(loan.totalPayable || 0) - Number(loan.totalPaid || 0) - Number(loan.earlySettlementDiscount || 0));
-      }
+      await applyLoanTierAndBalanceGuard(loan, { productType: req.body.productType }, Installment);
 
       if (req.body.status === 'CLOSED' || req.body.status === 'SETTLED') {
         loan.closedDate = loan.closedDate || new Date();
-        if (req.body.outstandingTotal === undefined) {
-          loan.outstandingPrincipal = 0;
-          loan.outstandingInterest = 0;
-          loan.outstandingTotal = 0;
-        }
+        loan.outstandingPrincipal = 0;
+        loan.outstandingInterest = 0;
+        loan.outstandingTotal = 0;
       } else if (req.body.status === 'ACTIVE' && loan.outstandingTotal > 0) {
         loan.closedDate = null;
       }
 
       await loan.save();
+
+      if (loan.loanNumber !== oldLoanNumber) {
+        await CollectionDeletionRequest.updateMany(
+          { loanId: loan._id },
+          { $set: { loanNumber: loan.loanNumber } }
+        ).catch(() => {});
+      }
 
       if (loan.groupId) {
         const groupLoans = await Loan.find({ groupId: loan.groupId }).select('status customerId').lean();
@@ -723,7 +789,7 @@ router.put('/loans/:id', requirePagePermission('master-data', 'EDIT'), async (re
     const earlierLoanDate = oldDisbursedDate && updatedLoan.disbursedDate
       ? (new Date(oldDisbursedDate) < new Date(updatedLoan.disbursedDate) ? oldDisbursedDate : updatedLoan.disbursedDate)
       : (updatedLoan.disbursedDate || oldDisbursedDate || updatedLoan.createdAt);
-    await invalidateLedgerCache(updatedLoan.branchId, earlierLoanDate);
+    await invalidateLedgerCache(updatedLoan.branchId, earlierLoanDate, ['portfolio', 'todayRoute', 'cashbook', 'overdue', 'interest']);
 
     const afterLoan = updatedLoan.toObject ? updatedLoan.toObject() : { ...updatedLoan };
     const loanChanges = diffAuditFields(beforeLoan, afterLoan, [
@@ -852,7 +918,7 @@ router.get('/loans/:id/installments', async (req: Request, res: Response) => {
       installments
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
   }
 });
 
@@ -894,11 +960,12 @@ router.get('/payments', async (req: Request, res: Response) => {
         const sTrim = String(search).trim();
         const searchRegex = new RegExp(sTrim.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
         const loanSearchRegex = buildLoanNumberSearchRegex(sTrim);
+        const custIdSearchRegex = buildCustomerIdSearchRegex(sTrim);
         const branchFilter = branch._id ? { branchId: branch._id } : {};
         const groupCodeMatch = sTrim.replace(/^[#gGrRpP-]+/, '');
         const numericGroupCode = /^\d+$/.test(groupCodeMatch) ? parseInt(groupCodeMatch, 10) : null;
         const [matchedCusts, matchedLoans, matchedGroups, matchedCollectors] = await Promise.all([
-          Customer.find({ ...branchFilter, $or: [{ name: searchRegex }, { phone: searchRegex }, { customerId: searchRegex }] }).select('_id').lean(),
+          Customer.find({ ...branchFilter, $or: [{ name: searchRegex }, { phone: searchRegex }, { customerId: custIdSearchRegex }] }).select('_id').lean(),
           Loan.find({ ...branchFilter, loanNumber: loanSearchRegex }).select('_id').lean(),
           Group.find({
             ...branchFilter,
@@ -964,7 +1031,7 @@ router.get('/payments', async (req: Request, res: Response) => {
       }
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
   }
 });
 
@@ -1227,7 +1294,7 @@ router.put('/payments/:id', requirePagePermission('master-data', 'EDIT'), async 
     const earlierPayDate = oldPaymentDate && updatedPayment.paymentDate
       ? (new Date(oldPaymentDate) < new Date(updatedPayment.paymentDate) ? oldPaymentDate : updatedPayment.paymentDate)
       : (updatedPayment.paymentDate || oldPaymentDate);
-    await invalidateLedgerCache(updatedPayment.branchId, earlierPayDate);
+    await invalidateLedgerCache(updatedPayment.branchId, earlierPayDate, ['portfolio', 'todayRoute', 'cashbook', 'overdue', 'interest']);
 
     const afterPay = updatedPayment.toObject ? updatedPayment.toObject() : { ...updatedPayment };
     const payChanges = diffAuditFields(beforePay, afterPay, [
@@ -1267,7 +1334,7 @@ router.put('/payments/:id', requirePagePermission('master-data', 'EDIT'), async 
       payment: updatedPayment
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
   }
 });
 
@@ -1335,7 +1402,7 @@ router.delete('/payments/:id', requirePagePermission('master-data', 'DELETE'), a
 
     res.json({ success: true, message: 'Payment receipt deleted successfully' });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
   }
 });
 
@@ -1462,7 +1529,7 @@ router.get('/cash-transactions', async (req: Request, res: Response) => {
       }
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
   }
 });
 
@@ -1524,7 +1591,7 @@ router.put('/cash-transactions/:id', requirePagePermission('master-data', 'EDIT'
     const earlierTxDate = oldTxDate && updatedTx.transactionDate
       ? (new Date(oldTxDate) < new Date(updatedTx.transactionDate) ? oldTxDate : updatedTx.transactionDate)
       : (updatedTx.transactionDate || oldTxDate);
-    await invalidateLedgerCache(updatedTx.branchId, earlierTxDate);
+    await invalidateLedgerCache(updatedTx.branchId, earlierTxDate, ['cashbook', 'interest']);
 
     const afterTx = updatedTx.toObject ? updatedTx.toObject() : { ...updatedTx };
     const txChanges = diffAuditFields(beforeTx, afterTx, [
@@ -1600,7 +1667,7 @@ router.delete('/cash-transactions/:id', requirePagePermission('master-data', 'DE
     }
     await withTenant(located.tenant, () => CashTransaction.findByIdAndDelete(tx._id));
 
-    await invalidateLedgerCache(branchId, txDate);
+    await invalidateLedgerCache(branchId, txDate, ['cashbook', 'interest']);
 
     await recordDbAuditLog({
       branchId,
@@ -1642,7 +1709,7 @@ router.delete('/cash-transactions/:id', requirePagePermission('master-data', 'DE
 
     res.json({ success: true, message: 'Cashbook transaction deleted successfully' });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
   }
 });
 
@@ -1998,7 +2065,7 @@ router.put('/installments/:id', requirePagePermission('master-data', 'EDIT'), as
     const earlierInstDate = oldPaidDate && targetInstDate
       ? (new Date(oldPaidDate) < new Date(targetInstDate) ? oldPaidDate : targetInstDate)
       : (targetInstDate || oldPaidDate);
-    await invalidateLedgerCache(targetBranchId, earlierInstDate);
+    await invalidateLedgerCache(targetBranchId, earlierInstDate, ['portfolio', 'todayRoute', 'cashbook', 'overdue', 'interest']);
 
     const afterInst = updatedInst.toObject ? updatedInst.toObject() : { ...updatedInst };
     const instChanges = diffAuditFields(beforeInst, afterInst, [
@@ -2030,7 +2097,7 @@ router.put('/installments/:id', requirePagePermission('master-data', 'EDIT'), as
 
     res.json({ success: true, installment: updatedInst, message: 'Installment updated successfully' });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
   }
 });
 
@@ -2092,7 +2159,7 @@ router.post('/loans/:id/realign-schedule-dates', requirePagePermission('master-d
       return;
     }
 
-    await invalidateLedgerCache(loan.branchId, firstDate);
+    await invalidateLedgerCache(loan.branchId, firstDate, ['portfolio', 'todayRoute', 'overdue']);
 
     await recordDbAuditLog({
       branchId: loan.branchId,
@@ -2124,7 +2191,7 @@ router.post('/loans/:id/realign-schedule-dates', requirePagePermission('master-d
       message: `Re-aligned all ${count} installment dates on a ${isMonthly ? 'monthly' : 'strict 7-day weekly'} schedule starting from ${firstDate.toLocaleDateString('en-GB')}`
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
   }
 });
 
@@ -2224,7 +2291,7 @@ router.get('/groups', async (req: Request, res: Response) => {
 
     res.json({ success: true, groups: enhancedAll });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
   }
 });
 
@@ -2277,7 +2344,7 @@ router.put('/groups/:id', requirePagePermission('master-data', 'EDIT'), async (r
       }
       return group;
     });
-    await invalidateDashboardCache(group.branchId);
+    await invalidateDashboardCache(group.branchId, undefined, { slices: ['portfolio', 'todayRoute'] });
 
     const afterGrp = updatedGroup.toObject ? updatedGroup.toObject() : { ...updatedGroup };
     const grpChanges = diffAuditFields(beforeGrp, afterGrp, [
@@ -2309,7 +2376,7 @@ router.put('/groups/:id', requirePagePermission('master-data', 'EDIT'), async (r
 
     res.json({ success: true, group: updatedGroup, message: 'Group updated successfully' });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
   }
 });
 
@@ -2419,8 +2486,7 @@ router.delete('/loans/:id', requirePagePermission('master-data', 'DELETE'), asyn
       return minDate;
     });
 
-    await invalidateLedgerCache(loan.branchId, minAffectedDate);
-    invalidateDashboardCache(loan.branchId);
+    await invalidateLedgerCache(loan.branchId, minAffectedDate, ['portfolio', 'todayRoute', 'cashbook', 'overdue', 'interest']);
 
     await recordDbAuditLog({
       branchId: loanSnap.branchId,
@@ -2467,7 +2533,7 @@ router.delete('/loans/:id', requirePagePermission('master-data', 'DELETE'), asyn
       message: `Loan ${formatShortLoanNumber(loan.loanNumber)} and all associated installments/receipts deleted successfully`
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
   }
 });
 
@@ -2522,9 +2588,10 @@ router.delete('/groups/:id', requirePagePermission('master-data', 'DELETE'), asy
     }
 
     if (result.minAffectedDate) {
-      await invalidateLedgerCache(group.branchId, result.minAffectedDate);
+      await invalidateLedgerCache(group.branchId, result.minAffectedDate, ['portfolio', 'todayRoute', 'cashbook', 'overdue', 'interest']);
+    } else {
+      invalidateDashboardCache(group.branchId, undefined, { slices: ['portfolio', 'todayRoute'] });
     }
-    invalidateDashboardCache(group.branchId);
 
     await recordDbAuditLog({
       branchId: grpSnap.branchId,
@@ -2568,7 +2635,7 @@ router.delete('/groups/:id', requirePagePermission('master-data', 'DELETE'), asy
         : `Group "${group.name}" (#${group.groupCode}) deleted successfully`
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
   }
 });
 
@@ -2646,9 +2713,10 @@ router.delete('/customers/:id', requirePagePermission('master-data', 'DELETE'), 
     }
 
     if (result.minAffectedDate) {
-      await invalidateLedgerCache(customer.branchId, result.minAffectedDate);
+      await invalidateLedgerCache(customer.branchId, result.minAffectedDate, ['portfolio', 'todayRoute', 'cashbook', 'overdue', 'interest']);
+    } else {
+      invalidateDashboardCache(customer.branchId, undefined, { slices: ['portfolio'] });
     }
-    invalidateDashboardCache(customer.branchId);
 
     await recordDbAuditLog({
       branchId: custSnap.branchId,
@@ -2700,7 +2768,7 @@ router.delete('/customers/:id', requirePagePermission('master-data', 'DELETE'), 
         : `Customer "${customer.name}" (${customer.customerId || ''}) deleted successfully`
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
   }
 });
 
