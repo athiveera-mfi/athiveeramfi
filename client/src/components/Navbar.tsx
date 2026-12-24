@@ -16,7 +16,7 @@ import {
   CloudUpload,
   AlertTriangle,
   Bell,
-  ChevronDown,
+  MoreVertical,
   CheckCheck,
   ExternalLink,
   Trash2
@@ -201,7 +201,7 @@ export const Navbar: React.FC = () => {
 
   return (
     <header className="min-h-16 pt-safe shrink-0 bg-[#fffdfa] dark:bg-[#18120e] border-b border-[#ece3d4] dark:border-[#382d24] px-2.5 sm:px-6 flex items-center no-print z-30 shadow-xs transition-colors duration-200">
-      <div className="h-16 w-full flex items-center justify-between">
+      <div className="h-16 w-full flex items-center justify-between gap-1.5 sm:gap-2">
       <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
         {/* Mobile Hamburger Drawer Button */}
         <button
@@ -531,15 +531,27 @@ export const Navbar: React.FC = () => {
           </button>
         </div>
 
-        {/* Mobile Consolidated "Actions" Button Dropdown (combines Notifications, Theme Switch, Refresh, Logout) */}
+        {/* Mobile Quick Refresh Button (outside Actions menu for 1-tap access) */}
+        <button
+          type="button"
+          onClick={handleManualRefresh}
+          title="Refresh Application & Live Data"
+          aria-label="Refresh Data"
+          className="md:hidden p-2 rounded-xl bg-[#f6f0e4] hover:bg-[#ebdcc4] dark:bg-[#251b14] dark:hover:bg-[#34271e] text-stone-700 dark:text-emerald-400 border border-[#ded3be] dark:border-amber-800/60 shadow-xs transition cursor-pointer flex items-center justify-center shrink-0"
+        >
+          <RotateCw className={`w-4 h-4 text-amber-700 dark:text-amber-400 ${isManualRefreshing ? 'animate-spin' : ''}`} />
+        </button>
+
+        {/* Mobile Compact Icon Actions Dropdown (Notifications, Theme Switch, Logout) */}
         <div className="relative md:hidden shrink-0" ref={actionsContainerRef}>
           <button
             type="button"
             onClick={() => setIsActionsOpen((prev) => !prev)}
-            className="relative inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#f6f0e4] hover:bg-[#ebdcc4] dark:bg-[#251b14] dark:hover:bg-[#34271e] text-stone-800 dark:text-amber-200 border border-[#ded3be] dark:border-amber-800/60 text-xs font-black shadow-xs transition cursor-pointer"
+            title="Actions (Notifications, Theme, Log Out)"
+            aria-label="Actions"
+            className="relative p-2 rounded-xl bg-[#f6f0e4] hover:bg-[#ebdcc4] dark:bg-[#251b14] dark:hover:bg-[#34271e] text-stone-800 dark:text-amber-200 border border-[#ded3be] dark:border-amber-800/60 shadow-xs transition cursor-pointer flex items-center justify-center"
           >
-            <span>Actions</span>
-            <ChevronDown className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
+            <MoreVertical className="w-4 h-4 text-amber-700 dark:text-amber-400" />
             {notifUnreadCount > 0 && (
               <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center shadow-xs">
                 {notifUnreadCount}
@@ -581,18 +593,6 @@ export const Navbar: React.FC = () => {
                   )}
                   <span>{isDark ? 'Light Theme' : 'Dark Theme'}</span>
                 </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setIsActionsOpen(false);
-                  void handleManualRefresh();
-                }}
-                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-bold text-stone-800 dark:text-stone-100 hover:bg-[#f6f0e4] dark:hover:bg-[#281b13] transition cursor-pointer"
-              >
-                <RotateCw className={`w-4 h-4 text-amber-700 dark:text-amber-400 ${isManualRefreshing ? 'animate-spin' : ''}`} />
-                <span>Refresh Data</span>
               </button>
 
               <div className="my-1 border-t border-[#e8dfcf] dark:border-[#382316]" />

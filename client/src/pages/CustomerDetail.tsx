@@ -10,7 +10,8 @@ import {
   sanitizePanInput,
   validateAadhaar12,
   validateSmartCard12,
-  validatePan10
+  validatePan10,
+  validateVoterId
 } from '../utils/phoneValidation';
 import { AadhaarUidaiLinkButton } from '../components/AadhaarUidaiLinkButton';
 import { 
@@ -132,7 +133,7 @@ export const CustomerDetail: React.FC = () => {
       setEditFormError(cidCheck.message);
       return;
     }
-    if (!editFormData.name) {
+    if (!editFormData.name.trim()) {
       setEditFormError('Customer name is required');
       return;
     }
@@ -159,6 +160,11 @@ export const CustomerDetail: React.FC = () => {
     const panErr = validatePan10(editFormData.panNumber, { untouchedLegacyValue: customer?.panNumber || '' });
     if (panErr) {
       setEditFormError(panErr);
+      return;
+    }
+    const voterErr = validateVoterId(editFormData.voterIdNumber, { untouchedLegacyValue: customer?.voterIdNumber || '' });
+    if (voterErr) {
+      setEditFormError(voterErr);
       return;
     }
     const parsedLoc = editFormData.locationText.trim()

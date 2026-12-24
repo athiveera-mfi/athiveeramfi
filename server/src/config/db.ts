@@ -6,6 +6,21 @@ import '../models';
 let mongod: { getUri(): string; stop(): Promise<void> } | null = null;
 let madathukulamConn: mongoose.Connection | null = null;
 
+async function ensurePermanentDeletedRecords(conn: mongoose.Connection): Promise<void> {
+  try {
+    const col = conn.collection('deletedrecords');
+    const indexes = await col.indexes().catch(() => []);
+    for (const idx of indexes as any[]) {
+      if (idx?.name && (idx.expireAfterSeconds !== undefined || idx.key?.expiresAt !== undefined)) {
+        await col.dropIndex(idx.name).catch(() => {});
+      }
+    }
+    await col.updateMany({ expiresAt: { $ne: null } }, { $set: { expiresAt: null } }).catch(() => {});
+  } catch {
+    // Non-fatal if collection does not exist yet
+  }
+}
+
 export async function connectDB(): Promise<void> {
   try {
     let uri = ENV.MONGODB_URI;
@@ -26,6 +41,7 @@ export async function connectDB(): Promise<void> {
 
     await mongoose.connect(uri);
     console.log('Primary MongoDB (Pollachi) connected successfully.');
+    void ensurePermanentDeletedRecords(mongoose.connection);
 
     // Connect to Madathukulam cluster if configured
     const mdUri = ENV.MONGODB_URI_MADATHUKULAM;
@@ -34,6 +50,7 @@ export async function connectDB(): Promise<void> {
       madathukulamConn = await mongoose.createConnection(mdUri).asPromise();
       setMadathukulamConnection(madathukulamConn);
       console.log('Madathukulam MongoDB connected successfully.');
+      void ensurePermanentDeletedRecords(madathukulamConn);
     } else {
       console.log('Notice: MONGODB_URI_MADATHUKULAM not set; running in single-database mode.');
     }
