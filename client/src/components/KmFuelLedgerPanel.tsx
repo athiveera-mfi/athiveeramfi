@@ -15,6 +15,7 @@ import { useAuth, useBranch } from '../context/appContexts';
 import { usePagePermission } from '../hooks/usePagePermission';
 import { getIstDateString } from '../utils/dateUtils';
 import { SortableTh } from './SortableTh';
+import { DateInputWithArrows } from './DateInputWithArrows';
 import { useTableSort } from '../utils/tableSort';
 import { uiConfirm, uiPrompt, uiAlert } from '../utils/uiConfirm';
 
@@ -346,12 +347,11 @@ export const KmFuelLedgerPanel: React.FC<KmFuelLedgerPanelProps> = ({ embeddedIn
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs items-end">
             <div>
               <label className="block font-bold text-stone-700 dark:text-stone-300 mb-1">Travel Date *</label>
-              <input
-                type="date"
+              <DateInputWithArrows
                 required
                 value={tripDate}
-                onChange={(e) => setTripDate(e.target.value)}
-                className="w-full px-3 py-2 bg-[#fcf9f2] dark:bg-[#1a120b] border border-[#ded3be] dark:border-[#442a1b] rounded-xl font-bold text-stone-900 dark:text-stone-100 focus:outline-none focus:border-amber-600"
+                onChange={setTripDate}
+                className="w-full"
               />
             </div>
 
@@ -544,11 +544,9 @@ export const KmFuelLedgerPanel: React.FC<KmFuelLedgerPanelProps> = ({ embeddedIn
                 <option value="BANK">BANK</option>
               </select>
 
-              <input
-                type="date"
+              <DateInputWithArrows
                 value={payoutDate}
-                onChange={(e) => setPayoutDate(e.target.value)}
-                className="px-2.5 py-1.5 bg-[#fffdfa] dark:bg-[#1a120b] border border-sky-300 dark:border-sky-700 rounded-xl font-bold text-stone-900 dark:text-white"
+                onChange={setPayoutDate}
               />
 
               <button
@@ -650,11 +648,9 @@ export const KmFuelLedgerPanel: React.FC<KmFuelLedgerPanelProps> = ({ embeddedIn
               </div>
             )}
 
-            <input
-              type="date"
+            <DateInputWithArrows
               value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value)}
-              className="px-2.5 py-1 bg-[#fffdfa] dark:bg-[#1a120b] border border-[#ded3be] dark:border-[#442a1b] rounded-xl font-bold text-stone-800 dark:text-stone-200 text-xs"
+              onChange={setDateFilter}
             />
             {dateFilter && (
               <button

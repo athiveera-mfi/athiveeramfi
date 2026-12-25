@@ -41,8 +41,9 @@ import { usePagePermission } from '../hooks/usePagePermission';
 import { extractBranchId, getPageCapabilities } from '../utils/permissions';
 import { GlassStatCardSkeleton } from '../components/GlassStatCardSkeleton';
 import { MemoFreeze } from '../components/MemoFreeze';
-import { formatShortLoanNumber, matchesCustomerIdSearch, matchesLoanNumberSearch } from '../utils/loanNumber';
+import { formatShortLoanNumber, matchesCustomerIdSearch, matchesGroupCodeSearch, matchesLoanNumberSearch } from '../utils/loanNumber';
 import { GlassTableSkeleton } from '../components/GlassTableSkeleton';
+import { DateInputWithArrows } from '../components/DateInputWithArrows';
 import { SortableTh } from '../components/SortableTh';
 import { useProgressiveRender } from '../utils/useProgressiveRender';
 import { sortRowsByKey, SortDirection, SortState } from '../utils/tableSort';
@@ -1801,7 +1802,7 @@ export const Collections: React.FC = () => {
     return rawGroups
       .map((item: any) => {
         const matchGroup = item.group?.name?.toLowerCase().includes(term) ||
-                           String(item.group?.groupCode || '').toLowerCase().includes(term) ||
+                           matchesGroupCodeSearch(item.group?.groupCode, term) ||
                            item.group?.area?.toLowerCase().includes(term) ||
                            item.group?.staffName?.toLowerCase().includes(term) ||
                            item.group?.headName?.toLowerCase().includes(term) ||
@@ -2290,28 +2291,24 @@ export const Collections: React.FC = () => {
         {/* Action Buttons: Date Selector & Staff Denominations */}
         <div className="flex items-center gap-2 flex-wrap">
           {/* Date Selector for Viewing Collections & Denominations for a Specific Route Schedule Date */}
-          <div className="flex items-center bg-white border border-[#ded3be] rounded-xl px-3 py-1.5 shadow-xs gap-2">
-            <Calendar className="w-4 h-4 text-amber-700 shrink-0" />
-            <span className="text-[10px] font-black uppercase text-stone-500 hidden sm:inline" title="Route viewing date">Route Date:</span>
-            <input
-              type="date"
-              value={selectedDate}
-              title="Filter route & scheduled installments by date"
-              onChange={(e) => {
-                const newDate = e.target.value;
-                if (!newDate) return;
-                setSelectedDate(newDate);
-                setDenomDate(newDate);
-                const dayNames = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
-                const parts = newDate.split('-');
-                const dateObj = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-                const correspondingDay = dayNames[dateObj.getDay()];
-                if (selectedDay !== 'WEEKLY' && selectedDay !== 'MONTHLY') {
-                  setSelectedDay(correspondingDay);
-                }
-              }}
-              className="text-xs font-bold text-stone-800 bg-transparent focus:outline-none cursor-pointer"
-            />
+          <div className="flex items-center gap-2">
+          <DateInputWithArrows
+            compact={false}
+            value={selectedDate}
+            title="Filter route & scheduled installments by date"
+            onChange={(newDate) => {
+              if (!newDate) return;
+              setSelectedDate(newDate);
+              setDenomDate(newDate);
+              const dayNames = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+              const parts = newDate.split('-');
+              const dateObj = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+              const correspondingDay = dayNames[dateObj.getDay()];
+              if (selectedDay !== 'WEEKLY' && selectedDay !== 'MONTHLY') {
+                setSelectedDay(correspondingDay);
+              }
+            }}
+          />
             {selectedDate !== getTodayDateString() && (
               <button
                 type="button"
@@ -2858,7 +2855,7 @@ export const Collections: React.FC = () => {
                   String(r.customerPhone || '').toLowerCase().includes(term) ||
                   matchesCustomerIdSearch(r.customerCode || r.customerId, term) ||
                   String(r.groupName || '').toLowerCase().includes(term) ||
-                  String(r.groupCode || '').toLowerCase().includes(term) ||
+                  matchesGroupCodeSearch(r.groupCode, term) ||
                   String(r.receiptNumber || '').toLowerCase().includes(term) ||
                   String(r.staffName || '').toLowerCase().includes(term) ||
                   String(r.nomineeName || '').toLowerCase().includes(term) ||
@@ -4312,12 +4309,11 @@ export const Collections: React.FC = () => {
                     <span>Collection Date *</span>
                     <span className="text-[10px] text-stone-500 dark:text-stone-400 font-medium">Recorded in DB & ledger</span>
                   </label>
-                  <input
-                    type="date"
+                  <DateInputWithArrows
                     required
                     value={modalCollectionDate}
-                    onChange={(e) => setModalCollectionDate(e.target.value)}
-                    className="w-full px-3 py-2 bg-white dark:bg-[#1a120b] border border-[#ded3be] dark:border-[#442a1b] rounded-xl font-bold text-stone-900 dark:text-stone-100 focus:outline-none focus:border-amber-600 shadow-xs cursor-pointer"
+                    onChange={setModalCollectionDate}
+                    className="w-full"
                   />
                 </div>
 
@@ -4740,12 +4736,11 @@ export const Collections: React.FC = () => {
                     <span>Payment Date *</span>
                     <span className="text-[10px] text-stone-500 dark:text-stone-400 font-medium">Physical cash realization date</span>
                   </label>
-                  <input
-                    type="date"
+                  <DateInputWithArrows
                     required
                     value={modalCollectionDate}
-                    onChange={(e) => setModalCollectionDate(e.target.value)}
-                    className="w-full px-3 py-2 bg-white dark:bg-[#1a120b] border border-[#ded3be] dark:border-[#442a1b] rounded-xl font-bold text-stone-900 dark:text-stone-100 focus:outline-none focus:border-amber-600 shadow-xs cursor-pointer"
+                    onChange={setModalCollectionDate}
+                    className="w-full"
                   />
                 </div>
 
@@ -5126,11 +5121,9 @@ export const Collections: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-2 self-end sm:self-auto">
-                  <input
-                    type="date"
+                  <DateInputWithArrows
                     value={denomDate}
-                    onChange={(e) => setDenomDate(e.target.value)}
-                    className="px-2.5 py-1.5 bg-white dark:bg-[#2c1c12] border border-[#ded3be] dark:border-[#442a1b] rounded-xl text-xs font-bold text-stone-800 dark:text-stone-100 focus:outline-none focus:border-amber-600 shadow-xs"
+                    onChange={setDenomDate}
                   />
                   <button
                     type="button"

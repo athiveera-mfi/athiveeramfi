@@ -52,6 +52,7 @@ import {
   buildCustomerIdSearchRegex,
   buildLoanNumberSearchRegex,
   formatShortLoanNumber,
+  parseGroupCodeSearchNumber,
   resolveAndValidateCustomerIdInput,
   resolveAndValidateLoanNumberInput
 } from '../utils/loanNumberSearch';
@@ -393,8 +394,8 @@ router.get('/', requirePagePermission('loans', 'VIEW'), async (req: Request, res
         const sRegex = new RegExp(sTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
         const loanSearchRegex = buildLoanNumberSearchRegex(sTerm);
         const custIdSearchRegex = buildCustomerIdSearchRegex(sTerm);
-        const codeDigits = sTerm.replace(/^[#gGrRpP-]+/, '');
-        const grpNumeric = /^\d+$/.test(codeDigits) ? Number(codeDigits) : -1;
+        const parsedGrpNum = parseGroupCodeSearchNumber(sTerm);
+        const grpNumeric = parsedGrpNum !== null ? parsedGrpNum : -1;
         const custFilter: any = {
           $or: [
             { name: sRegex },

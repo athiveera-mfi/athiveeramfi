@@ -36,7 +36,10 @@ import {
   buildCustomerIdSearchRegex,
   buildLoanNumberSearchRegex,
   formatShortCustomerId,
+  formatShortGroupCode,
   formatShortLoanNumber,
+  parseGroupCodeSearchNumber,
+  resolveAndValidateGroupCodeInput,
   resolveAndValidateLoanNumberInput
 } from '../utils/loanNumberSearch';
 import { diffAuditFields, formatAuditFieldValue, recordDbAuditLog, archiveDeletedRecord } from '../utils/auditLogger';
@@ -979,8 +982,7 @@ router.get('/payments', async (req: Request, res: Response) => {
         const loanSearchRegex = buildLoanNumberSearchRegex(sTrim);
         const custIdSearchRegex = buildCustomerIdSearchRegex(sTrim);
         const branchFilter = branch._id ? { branchId: branch._id } : {};
-        const groupCodeMatch = sTrim.replace(/^[#gGrRpP-]+/, '');
-        const numericGroupCode = /^\d+$/.test(groupCodeMatch) ? parseInt(groupCodeMatch, 10) : null;
+        const numericGroupCode = parseGroupCodeSearchNumber(sTrim);
         const [matchedCusts, matchedLoans, matchedGroups, matchedCollectors] = await Promise.all([
           Customer.find({ ...branchFilter, $or: [{ name: searchRegex }, { phone: searchRegex }, { customerId: custIdSearchRegex }] }).select('_id').lean(),
           Loan.find({ ...branchFilter, loanNumber: loanSearchRegex }).select('_id').lean(),
@@ -2272,7 +2274,7 @@ router.get('/groups', async (req: Request, res: Response) => {
     if (search && String(search).trim()) {
       const sTrim = String(search).trim();
       const searchRegex = new RegExp(sTrim.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      const codeDigits = sTrim.replace(/^[#gGrRpP-]+/, '');
+      const numericCode = parseGroupCodeSearchNumber(sTrim);
       baseQuery.$or = [
         { name: searchRegex },
         { area: searchRegex },
@@ -2281,8 +2283,8 @@ router.get('/groups', async (req: Request, res: Response) => {
         { staffName: searchRegex },
         { collectionDay: searchRegex }
       ];
-      if (/^\d+$/.test(codeDigits)) {
-        baseQuery.$or.push({ groupCode: parseInt(codeDigits, 10) });
+      if (numericCode !== null) {
+        baseQuery.$or.push({ groupCode: numericCode });
       }
     }
 
@@ -2386,10 +2388,14 @@ router.put('/groups/:id', requirePagePermission('master-data', 'EDIT'), async (r
         err.statusCode = 400;
         throw err;
       }
-      if (groupCode !== undefined && (!Number.isFinite(Number(groupCode)) || Number(groupCode) <= 0)) {
-        const err: any = new Error('Group code must be a positive number');
-        err.statusCode = 400;
-        throw err;
+      if (groupCode !== undefined) {
+        const codeCheck = resolveAndValidateGroupCodeInput(groupCode);
+        if (!codeCheck.ok) {
+          const err: any = new Error(codeCheck.errorMessage);
+          err.statusCode = codeCheck.errorStatus;
+          throw err;
+        }
+        group.groupCode = codeCheck.groupCode;
       }
       if (cycle !== undefined && (!Number.isFinite(Number(cycle)) || Number(cycle) < 1)) {
         const err: any = new Error('Lending cycle must be at least 1');
@@ -2397,7 +2403,6 @@ router.put('/groups/:id', requirePagePermission('master-data', 'EDIT'), async (r
         throw err;
       }
       if (name !== undefined) group.name = String(name).trim();
-      if (groupCode !== undefined) group.groupCode = Number(groupCode);
       if (cycle !== undefined) group.cycle = Number(cycle);
       if (collectionDay) group.collectionDay = collectionDay;
       if (area !== undefined) group.area = area;
@@ -2443,7 +2448,7 @@ router.put('/groups/:id', requirePagePermission('master-data', 'EDIT'), async (r
         actionType: 'MASTER_GROUP_EDITED',
         entityType: 'GROUP',
         recordId: group._id,
-        entityLabel: `#${updatedGroup.groupCode || ''} ${updatedGroup.name || ''}`.trim(),
+        entityLabel: `${formatShortGroupCode(updatedGroup.groupCode)} ${updatedGroup.name || ''}`.trim(),
         req,
         fieldChanges: grpChanges,
         groupId: updatedGroup._id,
