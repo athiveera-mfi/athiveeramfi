@@ -587,9 +587,9 @@ export const Reports: React.FC = () => {
                 : handleExport('daily/export', { date: selectedDate, mode: dailyPendingMode }, `daily_report_${selectedDate}`)
               }
               disabled={!!exportLoading}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#251b14] hover:bg-[#34271e] text-amber-300 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-emerald-800 to-stone-900 text-emerald-200 hover:text-white border border-emerald-700/60 rounded-xl text-xs font-bold shadow-md shadow-stone-900/20 hover:from-emerald-700 hover:to-stone-800 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Download className="w-3.5 h-3.5 text-amber-400" />
+              <Download className="w-3.5 h-3.5 text-emerald-400" />
               <span>
                 {exportLoading === 'daily/export'
                   ? 'Exporting...'
@@ -809,9 +809,9 @@ export const Reports: React.FC = () => {
             <button
               onClick={() => handleExport('weekly/export', { mode: weeklyMode }, 'weekly_report')}
               disabled={exportLoading === 'weekly/export'}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#251b14] hover:bg-[#34271e] text-amber-300 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-emerald-800 to-stone-900 text-emerald-200 hover:text-white border border-emerald-700/60 rounded-xl text-xs font-bold shadow-md shadow-stone-900/20 hover:from-emerald-700 hover:to-stone-800 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Download className="w-3.5 h-3.5 text-amber-400" />
+              <Download className="w-3.5 h-3.5 text-emerald-400" />
               <span>{exportLoading === 'weekly/export' ? 'Exporting...' : 'Export Weekly Report'}</span>
             </button>
           </div>
@@ -1129,9 +1129,9 @@ export const Reports: React.FC = () => {
             <button
               onClick={() => handleExport('monthly/export', { year: selectedYear, month: selectedMonth, mode: monthlyMode }, `monthly_report_${selectedYear}_${selectedMonth}`)}
               disabled={exportLoading === 'monthly/export'}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#251b14] hover:bg-[#34271e] text-amber-300 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-emerald-800 to-stone-900 text-emerald-200 hover:text-white border border-emerald-700/60 rounded-xl text-xs font-bold shadow-md shadow-stone-900/20 hover:from-emerald-700 hover:to-stone-800 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Download className="w-3.5 h-3.5 text-amber-400" />
+              <Download className="w-3.5 h-3.5 text-emerald-400" />
               <span>{exportLoading === 'monthly/export' ? 'Exporting...' : 'Export Monthly Report'}</span>
             </button>
           </div>
@@ -1468,9 +1468,9 @@ export const Reports: React.FC = () => {
                 endDate: pendingIsRangeMode ? pendingEndDate : undefined
               }, 'pending_emi_report')}
               disabled={exportLoading === 'pending-emi/export'}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#251b14] hover:bg-[#34271e] text-amber-300 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-emerald-800 to-stone-900 text-emerald-200 hover:text-white border border-emerald-700/60 rounded-xl text-xs font-bold shadow-md shadow-stone-900/20 hover:from-emerald-700 hover:to-stone-800 transition cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Download className="w-3.5 h-3.5 text-amber-400" />
+              <Download className="w-3.5 h-3.5 text-emerald-400" />
               <span>{exportLoading === 'pending-emi/export' ? 'Exporting...' : 'Export Pending EMI Report'}</span>
             </button>
           </div>
@@ -1694,7 +1694,7 @@ export const Reports: React.FC = () => {
 
           const strA = String(valA || '').toLowerCase();
           const strB = String(valB || '').toLowerCase();
-          const comp = strA.localeCompare(strB);
+          const comp = strA.localeCompare(strB, undefined, { numeric: true });
           return pnlSortDir === 'asc' ? comp : -comp;
         });
 
@@ -1895,9 +1895,9 @@ export const Reports: React.FC = () => {
                     sortDir: pnlSortDir
                   }, 'profit_loss_workbook')}
                   disabled={!plQueryReady || exportLoading === 'profit-loss/export'}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-[#251b14] hover:bg-[#34271e] text-amber-300 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer whitespace-nowrap disabled:opacity-50"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-emerald-800 to-stone-900 text-emerald-200 hover:text-white border border-emerald-700/60 rounded-xl text-xs font-bold shadow-md shadow-stone-900/20 hover:from-emerald-700 hover:to-stone-800 transition cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <Download className="w-3.5 h-3.5 text-amber-400" />
+                  <Download className="w-3.5 h-3.5 text-emerald-400" />
                   <span>{exportLoading === 'profit-loss/export' ? 'Exporting...' : 'Export P&L Workbook'}</span>
                 </button>
 
@@ -1908,9 +1908,9 @@ export const Reports: React.FC = () => {
                     expenseSearch: plExpenseSearch.trim() || undefined
                   }, 'expenses_register')}
                   disabled={!plQueryReady || exportLoading === 'expenses/export'}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-white dark:bg-[#2c1c12] hover:bg-[#faf6ee] dark:hover:bg-[#382419] text-stone-800 dark:!text-amber-200 border border-[#ded3be] dark:border-[#442a1b] rounded-xl text-xs font-bold shadow-xs transition cursor-pointer whitespace-nowrap disabled:opacity-50"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-emerald-800 to-stone-900 text-emerald-200 hover:text-white border border-emerald-700/60 rounded-xl text-xs font-bold shadow-md shadow-stone-900/20 hover:from-emerald-700 hover:to-stone-800 transition cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <Download className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                  <Download className="w-3.5 h-3.5 text-emerald-400" />
                   <span>{exportLoading === 'expenses/export' ? 'Exporting...' : 'Export Expenses'}</span>
                 </button>
               </div>

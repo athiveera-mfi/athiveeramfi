@@ -142,7 +142,7 @@ export const Notifications: React.FC = () => {
             type="button"
             disabled={markAllMutation.isPending || unreadCount === 0}
             onClick={() => markAllMutation.mutate()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#251b14] hover:bg-amber-900 dark:bg-amber-600 dark:hover:bg-amber-500 text-amber-200 dark:text-stone-950 rounded-xl text-xs font-black cursor-pointer transition disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 rounded-xl text-xs font-black shadow-md shadow-amber-900/20 cursor-pointer transition disabled:opacity-50"
           >
             <CheckCheck className="w-3.5 h-3.5" />
             <span>{markAllMutation.isPending ? 'Marking...' : 'Mark All Read'}</span>
@@ -275,7 +275,7 @@ export const Notifications: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleOpen(n)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#251b14] hover:bg-amber-900 dark:bg-amber-600 dark:hover:bg-amber-500 text-amber-200 dark:text-stone-950 rounded-xl text-xs font-bold cursor-pointer transition"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 rounded-xl text-xs font-bold shadow-sm shadow-amber-900/20 cursor-pointer transition"
                     >
                       <span>Open</span>
                       <ExternalLink className="w-3 h-3" />

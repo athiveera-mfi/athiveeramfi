@@ -50,7 +50,7 @@ export const LoanTiers: React.FC = () => {
   const queryClient = useQueryClient();
 
   const [filterTab, setFilterTab] = useState<'ALL' | 'WEEKLY' | 'MONTHLY' | 'SPECIAL'>('ALL');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ACTIVE' | 'INACTIVE' | 'ALL'>('ACTIVE');
   const [expandedTierId, setExpandedTierId] = useState<string | null>(null);
 
   // Edit / Create Modal state
@@ -294,9 +294,9 @@ export const LoanTiers: React.FC = () => {
             <button
               type="button"
               onClick={handleOpenCreate}
-              className="px-4 py-2 bg-[#251b14] hover:bg-[#34261c] text-amber-300 font-bold rounded-xl text-xs transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 font-bold rounded-xl text-xs transition cursor-pointer shadow-md shadow-amber-900/20"
             >
-              <Plus className="w-4 h-4 text-amber-400" />
+              <Plus className="w-4 h-4" />
               <span>Add Loan Tier</span>
             </button>
           </div>
@@ -329,9 +329,9 @@ export const LoanTiers: React.FC = () => {
 
         <div className="flex items-center gap-2 flex-wrap">
           {[
-            { id: 'ALL', label: `All (${tiers.length})` },
             { id: 'ACTIVE', label: `Active (${activeCount})` },
-            { id: 'INACTIVE', label: `Inactive (${inactiveCount})` }
+            { id: 'INACTIVE', label: `Inactive (${inactiveCount})` },
+            { id: 'ALL', label: `All (${tiers.length})` }
           ].map(st => (
             <button
               key={st.id}
@@ -856,7 +856,7 @@ export const LoanTiers: React.FC = () => {
                 <button
                   type="submit"
                   disabled={updateMutation.isPending || createMutation.isPending}
-                  className="px-5 py-2 bg-[#251b14] hover:bg-[#34261c] text-amber-300 rounded-xl text-xs font-bold transition cursor-pointer shadow-xs"
+                  className="px-5 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 rounded-xl text-xs font-bold transition cursor-pointer shadow-md shadow-amber-900/20 disabled:opacity-50"
                 >
                   {updateMutation.isPending || createMutation.isPending ? 'Saving...' : 'Save Tier Changes'}
                 </button>
