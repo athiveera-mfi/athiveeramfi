@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { ENV } from '../config/env';
 import { BranchPermissionsMap, CollectionsViewMode, User, UserRole } from '../models/User';
-import { updateTenantContext, withTenant } from '../config/tenantContext';
+import { updateTenantContext, withPrimary } from '../config/tenantContext';
 import { canUserAccessBranch, extractBranchIdString } from '../utils/permissions';
 import { getCachedActiveBranches } from '../utils/branchScope';
 
@@ -169,7 +169,7 @@ export function recordUserPresence(
         updatedAt: new Date(location.updatedAt)
       };
     }
-    void withTenant('PL', () => User.updateOne({ _id: uid }, { $set: updateSet })).catch(() => {});
+    void withPrimary(() => User.updateOne({ _id: uid }, { $set: updateSet })).catch(() => {});
   }
 }
 
@@ -216,7 +216,7 @@ export async function markUserLoggedIn(
       updatedAt: new Date(location.updatedAt)
     };
   }
-  await withTenant('PL', () => User.updateOne({ _id: uid }, { $set: updateSet })).catch(() => {});
+  await withPrimary(() => User.updateOne({ _id: uid }, { $set: updateSet })).catch(() => {});
 }
 
 export async function updateUserLiveLocation(
@@ -251,7 +251,7 @@ export async function updateUserLiveLocation(
       updatedAt: new Date(location.updatedAt)
     };
   }
-  await withTenant('PL', () => User.updateOne({ _id: uid }, { $set: updateSet })).catch(() => {});
+  await withPrimary(() => User.updateOne({ _id: uid }, { $set: updateSet })).catch(() => {});
 }
 
 export async function markUserOffline(
@@ -284,14 +284,14 @@ export async function markUserOffline(
         updatedAt: new Date(location.updatedAt)
       };
     }
-    await withTenant('PL', () => User.updateOne({ _id: uid }, { $set: updateSet })).catch(() => {});
+    await withPrimary(() => User.updateOne({ _id: uid }, { $set: updateSet })).catch(() => {});
     return;
   }
 
   for (const [uid, entry] of USER_PRESENCE_MAP.entries()) {
     USER_PRESENCE_MAP.set(uid, { ...entry, isLoggedOut: true, lastPersistedAt: now });
   }
-  await withTenant('PL', () =>
+  await withPrimary(() =>
     User.updateMany({}, { $set: { isExplicitlyOffline: true } })
   ).catch(() => {});
 }
@@ -403,7 +403,7 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     let cached = forceRefresh ? undefined : USER_AUTH_CACHE.get(userId);
     const now = Date.now();
     if (!cached || cached.expiresAt <= now) {
-      const dbUser = await withTenant('PL', () =>
+      const dbUser = await withPrimary(() =>
         User.findById(userId).select('active role branchId allowedPages branchPermissions collectionsViewMode tokenVersion').lean()
       );
       if (!dbUser) {

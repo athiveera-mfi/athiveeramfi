@@ -278,7 +278,7 @@ export const Navbar: React.FC = () => {
               )}
               {accessibleBranches.map((b) => (
                 <option key={b._id} value={b._id} className="dark:bg-[#1f1610] dark:text-stone-100">
-                  {b.name} ({b.code})
+                  {b.name} ({b.code}) • {(b.dbMode === 'DEDICATED' || b.hasDedicatedDb) ? 'Dedicated' : 'Primary'}
                 </option>
               ))}
             </select>
@@ -287,6 +287,27 @@ export const Navbar: React.FC = () => {
               {selectedBranch?.name || user?.branch?.name || 'Assigned Branch'}
             </span>
           )}
+          {(() => {
+            const activeBranchMeta: any = selectedBranch || (!canSwitchBranch ? user?.branch : null);
+            if (!activeBranchMeta) return null;
+            const isDedicated = activeBranchMeta.dbMode === 'DEDICATED' || Boolean(activeBranchMeta.hasDedicatedDb);
+            return (
+              <span
+                title={
+                  isDedicated
+                    ? `Dedicated MongoDB${activeBranchMeta.dbHostMasked ? `: ${activeBranchMeta.dbHostMasked}` : ''}`
+                    : 'Primary MongoDB Cluster'
+                }
+                className={`hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider shrink-0 border ${
+                  isDedicated
+                    ? 'bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700/60'
+                    : 'bg-stone-200/80 text-stone-700 border-stone-300 dark:bg-stone-800 dark:text-stone-300 dark:border-stone-700'
+                }`}
+              >
+                {isDedicated ? 'Dedicated' : 'Primary'}
+              </span>
+            );
+          })()}
           {user?.role !== 'MAIN_ADMIN' && pageCaps && pageCaps.level !== 'DELETE' && (
             <span
               className={`px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider shrink-0 border ${

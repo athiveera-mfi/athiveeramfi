@@ -2413,7 +2413,7 @@ export const Cashbook: React.FC = () => {
                   </div>
                 ) : !selectedBranchId ? (
                   <div className="w-full py-2.5 px-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800/40 rounded-xl text-xs text-amber-800 dark:text-amber-300 font-bold text-center">
-                    Select a specific branch (Pollachi or Madathukulam) above to save & certify denominations.
+                    Select a specific branch above to save & certify denominations.
                   </div>
                 ) : (
                   <button

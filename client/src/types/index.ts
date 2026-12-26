@@ -46,6 +46,10 @@ export interface Branch {
   bankBalance: number;
   currentAccountNumber?: string;
   currentAccounts?: BranchCurrentAccount[];
+  dbMode?: 'PRIMARY' | 'DEDICATED';
+  hasDedicatedDb?: boolean;
+  dbConnected?: boolean;
+  dbHostMasked?: string;
   active: boolean;
 }
 

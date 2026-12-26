@@ -1,6 +1,6 @@
 import { Request } from 'express';
 import { Branch } from '../models/Branch';
-import { getMadathukulamConnection, withTenant } from '../config/tenantContext';
+import { getAllTenantTargets, hasDedicatedConnection, withPrimary, withTenant } from '../config/tenantContext';
 import {
   canUserAccessBranch,
   extractBranchIdString,
@@ -13,8 +13,17 @@ export interface ScopedBranchInfo {
   _id: any;
   code?: string;
   name?: string;
+  dbMode?: 'PRIMARY' | 'DEDICATED';
   cashBalance?: number;
   bankBalance?: number;
+}
+
+export function isBranchTenantReady(branch: { _id?: any; dbMode?: string }): boolean {
+  const bId = String(branch?._id || '');
+  if (branch?.dbMode === 'DEDICATED') {
+    return hasDedicatedConnection(bId);
+  }
+  return true;
 }
 
 const BRANCH_CACHE_TTL_MS = 60 * 1000;
@@ -43,8 +52,8 @@ async function getCachedBranchById(targetBranchId: string): Promise<ScopedBranch
       return cached.data;
     }
   }
-  const branchDoc = await withTenant('PL', () =>
-    Branch.findById(targetBranchId).select('_id code name cashBalance bankBalance').lean()
+  const branchDoc = await withPrimary(() =>
+    Branch.findById(targetBranchId).select('_id code name dbMode cashBalance bankBalance').lean()
   ).catch(() => null);
   const branchInfo: ScopedBranchInfo = (branchDoc as any) || { _id: targetBranchId };
   if (useCache && branchDoc) {
@@ -63,8 +72,8 @@ export async function getCachedActiveBranches(forceRefresh = false): Promise<Sco
   if (useCache && activeBranchesCache && activeBranchesCache.expiresAt > now) {
     return activeBranchesCache.data;
   }
-  const branches = await withTenant('PL', () =>
-    Branch.find({ active: true }).select('_id code name cashBalance bankBalance').sort({ createdAt: 1 }).lean()
+  const branches = await withPrimary(() =>
+    Branch.find({ active: true }).select('_id code name dbMode cashBalance bankBalance').sort({ createdAt: 1 }).lean()
   );
   const normalized: ScopedBranchInfo[] = Array.isArray(branches) ? (branches as any[]) : [];
   if (useCache && normalized.length > 0) {
@@ -129,7 +138,7 @@ export async function mapAcrossBranches<T>(
   const branches = await getCachedActiveBranches();
 
   if (!branches || branches.length === 0) {
-    return [await withTenant('PL', () => fn({ _id: undefined, code: 'PL', name: 'Primary Branch' }))];
+    return [await withPrimary(() => fn({ _id: undefined, code: 'PRIMARY', name: 'Primary Branch' }))];
   }
 
   return Promise.all(
@@ -155,7 +164,7 @@ export async function mapAcrossUserBranches<T>(
 
   const branches = await getCachedActiveBranches();
   if (!branches || branches.length === 0) {
-    return [await withTenant('PL', () => fn({ _id: undefined, code: 'PL', name: 'Primary Branch' }))];
+    return [await withPrimary(() => fn({ _id: undefined, code: 'PRIMARY', name: 'Primary Branch' }))];
   }
 
   const allowedBranches =
@@ -169,17 +178,16 @@ export async function mapAcrossUserBranches<T>(
 }
 
 /**
- * Resolves which cluster ('PL' or 'MD') holds a specific document by ID.
+ * Resolves which active database cluster/tenant holds a specific document by ID.
  */
 export async function findTenantForId<T = any>(
   fetcher: () => Promise<T | null>
-): Promise<{ tenant: 'PL' | 'MD'; doc: T } | null> {
+): Promise<{ tenant: string; doc: T } | null> {
   try {
-    const plDoc = await withTenant('PL', fetcher);
-    if (plDoc) return { tenant: 'PL', doc: plDoc };
-    if (!getMadathukulamConnection()) return null;
-    const mdDoc = await withTenant('MD', fetcher);
-    if (mdDoc) return { tenant: 'MD', doc: mdDoc };
+    for (const target of getAllTenantTargets()) {
+      const doc = await withTenant(target.key, fetcher);
+      if (doc) return { tenant: target.key, doc };
+    }
     return null;
   } catch (err: any) {
     if (err?.name === 'CastError' || String(err?.message || '').includes('Cast to ObjectId failed')) {

@@ -14,7 +14,7 @@ import {
   getRequestTargetBranchId,
   requirePagePermission
 } from '../middleware/roles';
-import { withTenant } from '../config/tenantContext';
+import { withTenant, withPrimary } from '../config/tenantContext';
 import { attachBranchRef, findTenantForId, mapAcrossUserBranches } from '../utils/branchScope';
 import { validatePhone10 } from '../utils/phoneValidation';
 import { getIstTodayDateKey, isLastInstallmentCrossed, isOverdueLoanStatus } from '../utils/loanStatus';
@@ -74,7 +74,7 @@ router.get('/', requirePagePermission('groups', 'VIEW'), async (req: Request, re
       ];
     }
 
-    const staffUsersAll = await withTenant('PL', () =>
+    const staffUsersAll = await withPrimary(() =>
       User.find({ role: 'COLLECTION_STAFF' }).select('_id name branchId').lean()
     ).catch(() => []);
     const staffById = new Map<string, any>(
@@ -309,9 +309,9 @@ router.get('/:id', requirePagePermission('groups', 'VIEW'), async (req: Request,
 
     const rawGroupStaffId = group.staffId?._id ? String(group.staffId._id) : (group.staffId ? String(group.staffId) : '');
     const [branchObj, resolvedStaffObj, tenantData] = await Promise.all([
-      rawBranchId ? withTenant('PL', () => Branch.findById(rawBranchId).select('_id name code').lean()).catch(() => null) : Promise.resolve(null),
+      rawBranchId ? withPrimary(() => Branch.findById(rawBranchId).select('_id name code').lean()).catch(() => null) : Promise.resolve(null),
       rawGroupStaffId
-        ? withTenant('PL', () => User.findById(rawGroupStaffId).select('_id name').lean()).catch(() => null)
+        ? withPrimary(() => User.findById(rawGroupStaffId).select('_id name').lean()).catch(() => null)
         : (group.staffName ? resolveStaffByNameInBranch(rawBranchId, group.staffName).catch(() => null) : Promise.resolve(null)),
       withTenant(found.tenant, async () => {
         const lList = await Loan.find({ groupId: group._id })
@@ -455,7 +455,7 @@ async function resolveStaffByNameInBranch(branchId: any, staffName: string) {
   const trimmed = String(staffName || '').trim();
   if (!trimmed) return null;
   const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return withTenant('PL', () =>
+  return withPrimary(() =>
     User.findOne({ branchId, name: { $regex: `^${escaped}$`, $options: 'i' } })
       .select('_id name')
       .lean()
@@ -493,7 +493,7 @@ router.post('/', requirePagePermission('groups', 'EDIT'), async (req: Request, r
     let resolvedStaffId = staffId || null;
     let resolvedStaffName = staffName || '';
     if (resolvedStaffId) {
-      const staffUser = await withTenant('PL', () => User.findById(resolvedStaffId).select('name').lean());
+      const staffUser = await withPrimary(() => User.findById(resolvedStaffId).select('name').lean());
       if (staffUser && !resolvedStaffName) resolvedStaffName = staffUser.name || '';
     } else if (resolvedStaffName) {
       const staffUser = await resolveStaffByNameInBranch(branchId, resolvedStaffName);
