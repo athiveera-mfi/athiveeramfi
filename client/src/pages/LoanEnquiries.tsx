@@ -618,7 +618,7 @@ export const LoanEnquiries: React.FC = () => {
         {canCreate && (
           <button
             onClick={() => setIsCreateModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 rounded-xl text-xs font-bold shadow-md shadow-amber-900/20 transition cursor-pointer shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white rounded-xl text-xs font-bold shadow-md shadow-amber-900/20 transition cursor-pointer shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>New Loan Enquiry</span>
@@ -702,7 +702,7 @@ export const LoanEnquiries: React.FC = () => {
           {canCreate && (
             <button
               onClick={() => setIsCreateModalOpen(true)}
-              className="mt-4 px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-stone-950 hover:from-amber-500 hover:to-yellow-500 transition cursor-pointer shadow-xs"
+              className="mt-4 px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-white hover:from-amber-500 hover:to-yellow-500 transition cursor-pointer shadow-xs"
             >
               Create New Loan Enquiry
             </button>
@@ -1006,7 +1006,7 @@ export const LoanEnquiries: React.FC = () => {
                         return (
                           <button
                             onClick={() => handleOpenKycModal(enquiry)}
-                            className="w-full py-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-stone-950 hover:from-amber-500 hover:to-yellow-500 shadow-md shadow-amber-900/20 transition flex items-center justify-center gap-1.5 cursor-pointer"
+                            className="w-full py-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-white hover:from-amber-500 hover:to-yellow-500 shadow-md shadow-amber-900/20 transition flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <CreditCard className="w-4 h-4 text-stone-950" />
                             {verifiedCount === 0 ? (
@@ -1257,7 +1257,7 @@ export const LoanEnquiries: React.FC = () => {
                 <button
                   type="submit"
                   disabled={createMutation.isPending}
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-stone-950 hover:from-amber-500 hover:to-yellow-500 shadow-sm transition cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-white hover:from-amber-500 hover:to-yellow-500 shadow-sm transition cursor-pointer disabled:opacity-50"
                 >
                   {createMutation.isPending ? 'Submitting...' : 'Submit Loan Enquiry'}
                 </button>
@@ -1350,7 +1350,7 @@ export const LoanEnquiries: React.FC = () => {
                 <button
                   type="submit"
                   disabled={reviewMutation.isPending || !reviewData.managerRemarks}
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-stone-950 hover:from-amber-500 hover:to-yellow-500 shadow-sm transition cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-white hover:from-amber-500 hover:to-yellow-500 shadow-sm transition cursor-pointer disabled:opacity-50"
                 >
                   {reviewMutation.isPending ? 'Saving...' : 'Save Decision'}
                 </button>
@@ -1584,7 +1584,7 @@ export const LoanEnquiries: React.FC = () => {
 
                                   <button
                                     type="button"
-                                    className="shrink-0 px-3 py-1.5 bg-gradient-to-r from-amber-600 to-yellow-600 text-stone-950 hover:from-amber-500 hover:to-yellow-500 font-bold text-[11px] rounded-lg shadow-2xs transition flex items-center gap-1 cursor-pointer"
+                                    className="shrink-0 px-3 py-1.5 bg-gradient-to-r from-amber-600 to-yellow-600 text-white hover:from-amber-500 hover:to-yellow-500 font-bold text-[11px] rounded-lg shadow-2xs transition flex items-center gap-1 cursor-pointer"
                                   >
                                     <span>Select & Fill</span>
                                     <span>➔</span>
@@ -1899,7 +1899,7 @@ export const LoanEnquiries: React.FC = () => {
                 <button
                   type="submit"
                   disabled={submitKycMutation.isPending || savingMemberIndex !== null}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-stone-950 hover:from-amber-500 hover:to-yellow-500 shadow-md shadow-amber-900/20 transition cursor-pointer font-black"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-white hover:from-amber-500 hover:to-yellow-500 shadow-md shadow-amber-900/20 transition cursor-pointer font-black"
                 >
                   {submitKycMutation.isPending ? 'Saving All Members...' : `Save All & Submit Group KYC (${kycMembers.length} Members)`}
                 </button>

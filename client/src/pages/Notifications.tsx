@@ -142,7 +142,7 @@ export const Notifications: React.FC = () => {
             type="button"
             disabled={markAllMutation.isPending || unreadCount === 0}
             onClick={() => markAllMutation.mutate()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 rounded-xl text-xs font-black shadow-md shadow-amber-900/20 cursor-pointer transition disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white rounded-xl text-xs font-black shadow-md shadow-amber-900/20 cursor-pointer transition disabled:opacity-50"
           >
             <CheckCheck className="w-3.5 h-3.5" />
             <span>{markAllMutation.isPending ? 'Marking...' : 'Mark All Read'}</span>
@@ -191,7 +191,7 @@ export const Notifications: React.FC = () => {
             onClick={() => setFilter(tab.key)}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
               filter === tab.key
-                ? 'bg-[#251b14] dark:bg-amber-600 text-amber-200 dark:text-stone-950 shadow-xs'
+                ? 'bg-[#251b14] dark:bg-amber-600 text-amber-200 dark:text-white shadow-xs'
                 : 'text-stone-700 dark:text-stone-300 hover:bg-[#f6f0e4] dark:hover:bg-[#281b13]'
             }`}
           >
@@ -275,7 +275,7 @@ export const Notifications: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleOpen(n)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 rounded-xl text-xs font-bold shadow-sm shadow-amber-900/20 cursor-pointer transition"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white rounded-xl text-xs font-bold shadow-sm shadow-amber-900/20 cursor-pointer transition"
                     >
                       <span>Open</span>
                       <ExternalLink className="w-3 h-3" />

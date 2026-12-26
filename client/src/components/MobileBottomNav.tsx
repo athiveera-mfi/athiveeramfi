@@ -107,7 +107,7 @@ export const MobileBottomNav: React.FC = () => {
     const isActive = location.pathname === path || (path !== '/' && location.pathname.startsWith(path));
     return `${baseTabClass} ${
       isActive
-        ? 'bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-stone-950 font-bold shadow-md shadow-amber-900/40'
+        ? 'bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-white font-bold shadow-md shadow-amber-900/40'
         : 'text-stone-300 hover:text-amber-200 hover:bg-[#251b14]'
     }`;
   };

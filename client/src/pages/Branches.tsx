@@ -373,7 +373,7 @@ export const Branches: React.FC = () => {
         {canCreate && (
           <button
             onClick={() => setIsModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 rounded-xl text-xs font-bold shadow-md shadow-amber-900/20 transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white rounded-xl text-xs font-bold shadow-md shadow-amber-900/20 transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Add New Branch</span>
@@ -673,7 +673,7 @@ export const Branches: React.FC = () => {
                       }}
                       className={`px-2.5 py-2 rounded-lg text-[11px] font-bold border text-left transition cursor-pointer ${
                         formData.dbMode === 'PRIMARY'
-                          ? 'bg-amber-600 text-stone-950 border-amber-700 shadow-xs'
+                          ? 'bg-amber-600 text-white border-amber-700 shadow-xs'
                           : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
@@ -685,7 +685,7 @@ export const Branches: React.FC = () => {
                       onClick={() => setFormData({ ...formData, dbMode: 'DEDICATED' })}
                       className={`px-2.5 py-2 rounded-lg text-[11px] font-bold border text-left transition cursor-pointer ${
                         formData.dbMode === 'DEDICATED'
-                          ? 'bg-amber-600 text-stone-950 border-amber-700 shadow-xs'
+                          ? 'bg-amber-600 text-white border-amber-700 shadow-xs'
                           : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
@@ -767,7 +767,7 @@ export const Branches: React.FC = () => {
                 <button
                   type="submit"
                   disabled={createBranchMutation.isPending}
-                  className="px-4 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 rounded-xl font-bold shadow-md shadow-amber-900/20 transition cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white rounded-xl font-bold shadow-md shadow-amber-900/20 transition cursor-pointer disabled:opacity-50"
                 >
                   {createBranchMutation.isPending ? 'Creating...' : 'Create Branch'}
                 </button>
@@ -996,7 +996,7 @@ export const Branches: React.FC = () => {
                       }}
                       className={`px-2.5 py-2 rounded-lg text-[11px] font-bold border text-left transition cursor-pointer ${
                         editBranchForm.dbMode === 'PRIMARY'
-                          ? 'bg-amber-600 text-stone-950 border-amber-700 shadow-xs'
+                          ? 'bg-amber-600 text-white border-amber-700 shadow-xs'
                           : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
@@ -1008,7 +1008,7 @@ export const Branches: React.FC = () => {
                       onClick={() => setEditBranchForm({ ...editBranchForm, dbMode: 'DEDICATED' })}
                       className={`px-2.5 py-2 rounded-lg text-[11px] font-bold border text-left transition cursor-pointer ${
                         editBranchForm.dbMode === 'DEDICATED'
-                          ? 'bg-amber-600 text-stone-950 border-amber-700 shadow-xs'
+                          ? 'bg-amber-600 text-white border-amber-700 shadow-xs'
                           : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
@@ -1149,7 +1149,7 @@ export const Branches: React.FC = () => {
                 <button
                   type="submit"
                   disabled={updateBranchMutation.isPending}
-                  className="px-5 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 font-bold rounded-xl shadow-md shadow-amber-900/20 transition cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white font-bold rounded-xl shadow-md shadow-amber-900/20 transition cursor-pointer disabled:opacity-50"
                 >
                   {updateBranchMutation.isPending ? 'Saving...' : 'Save Branch Changes'}
                 </button>

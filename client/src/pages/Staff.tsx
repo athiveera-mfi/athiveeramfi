@@ -289,7 +289,7 @@ export const Staff: React.FC = () => {
             onClick={() => setShowInactiveOnly((prev) => !prev)}
             className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
               showInactiveOnly
-                ? 'bg-amber-600 text-stone-950 border-amber-700 shadow-xs'
+                ? 'bg-amber-600 text-white border-amber-700 shadow-xs'
                 : 'bg-[#f6f0e4] dark:bg-[#2d1c12] hover:bg-[#ece2d0] dark:hover:bg-[#382317] text-stone-700 dark:text-stone-200 border-[#ded3be] dark:border-[#442a1b]'
             }`}
             title={showInactiveOnly ? 'Switch back to active users' : 'View inactive users in table'}
@@ -320,7 +320,7 @@ export const Staff: React.FC = () => {
           {canCreate && (
             <button
               onClick={() => setIsCreateOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 rounded-xl text-xs font-bold shadow-md shadow-amber-900/20 transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white rounded-xl text-xs font-bold shadow-md shadow-amber-900/20 transition cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Create New User</span>
@@ -406,7 +406,7 @@ export const Staff: React.FC = () => {
               onClick={() => setRoleFilter(r)}
               className={`px-3 py-1.5 rounded-xl font-semibold transition cursor-pointer text-xs ${
                 roleFilter === r
-                  ? 'bg-[#251b14] dark:bg-amber-500 text-amber-300 dark:text-stone-950 font-bold shadow-xs border border-amber-800/60 dark:border-amber-400'
+                  ? 'bg-[#251b14] dark:bg-amber-500 text-amber-300 dark:text-white font-bold shadow-xs border border-amber-800/60 dark:border-amber-400'
                   : 'bg-[#f6f0e4] dark:bg-[#2d1c12] text-stone-700 dark:text-stone-300 hover:bg-[#ece2d0] dark:hover:bg-[#382317] border border-[#ded3be] dark:border-[#442a1b]'
               }`}
             >
@@ -795,7 +795,7 @@ export const Staff: React.FC = () => {
                 <button
                   type="submit"
                   disabled={createUserMutation.isPending}
-                  className="px-4 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 rounded-xl font-bold shadow-md shadow-amber-900/20 disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white rounded-xl font-bold shadow-md shadow-amber-900/20 disabled:opacity-50 cursor-pointer"
                 >
                   {createUserMutation.isPending ? 'Saving...' : 'Create Account'}
                 </button>

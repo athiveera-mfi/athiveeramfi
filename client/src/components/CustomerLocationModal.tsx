@@ -290,7 +290,7 @@ export const CustomerLocationModal: React.FC<CustomerLocationModalProps> = ({ cu
               <button
                 type="submit"
                 disabled={mutation.isPending}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-black bg-amber-600 hover:bg-amber-700 text-stone-950 transition cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-black bg-amber-600 hover:bg-amber-700 text-white transition cursor-pointer disabled:opacity-50"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>{mutation.isPending ? 'Saving...' : 'Save Location'}</span>

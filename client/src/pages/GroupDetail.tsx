@@ -717,7 +717,7 @@ export const GroupDetail: React.FC = () => {
                 <button
                   type="submit"
                   disabled={updateGroupMutation.isPending}
-                  className="px-5 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 font-bold rounded-xl shadow-md shadow-amber-900/20 transition cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white font-bold rounded-xl shadow-md shadow-amber-900/20 transition cursor-pointer disabled:opacity-50"
                 >
                   {updateGroupMutation.isPending ? 'Saving...' : 'Save Group Changes'}
                 </button>

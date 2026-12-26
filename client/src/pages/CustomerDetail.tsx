@@ -406,7 +406,7 @@ export const CustomerDetail: React.FC = () => {
       {/* Customer Header Banner */}
       <div className="bg-[#fffdfa] p-6 rounded-2xl border border-[#ded3be] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-start gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-amber-600 via-amber-500 to-yellow-600 flex items-center justify-center text-stone-950 font-black text-xl shadow-md shrink-0">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-amber-600 via-amber-500 to-yellow-600 flex items-center justify-center text-white font-black text-xl shadow-md shrink-0">
             {customer.name?.charAt(0) || <User className="w-6 h-6" />}
           </div>
           <div className="space-y-1">
@@ -1265,7 +1265,7 @@ export const CustomerDetail: React.FC = () => {
                 <button
                   type="submit"
                   disabled={updateCustomerMutation.isPending}
-                  className="px-5 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 font-bold rounded-xl shadow-md shadow-amber-900/20 transition cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white font-bold rounded-xl shadow-md shadow-amber-900/20 transition cursor-pointer disabled:opacity-50"
                 >
                   {updateCustomerMutation.isPending ? 'Saving Changes...' : 'Save All Changes'}
                 </button>

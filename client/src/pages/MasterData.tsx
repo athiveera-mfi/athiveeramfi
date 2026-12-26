@@ -3836,7 +3836,7 @@ export const MasterData: React.FC = () => {
                 <button
                   type="submit"
                   disabled={updateCustMutation.isPending}
-                  className="px-5 py-2 bg-gradient-to-r from-amber-600 to-yellow-600 text-stone-950 font-bold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2 bg-gradient-to-r from-amber-600 to-yellow-600 text-white font-bold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer"
                 >
                   {updateCustMutation.isPending ? 'Saving...' : 'Save Customer Changes'}
                 </button>
@@ -4101,7 +4101,7 @@ export const MasterData: React.FC = () => {
                 <button
                   type="submit"
                   disabled={updateLoanMutation.isPending}
-                  className="px-5 py-2 bg-gradient-to-r from-amber-600 to-yellow-600 text-stone-950 font-bold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2 bg-gradient-to-r from-amber-600 to-yellow-600 text-white font-bold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer"
                 >
                   {updateLoanMutation.isPending ? 'Saving...' : 'Save Loan Changes'}
                 </button>
@@ -4276,7 +4276,7 @@ export const MasterData: React.FC = () => {
                 <button
                   type="submit"
                   disabled={updateInstMutation.isPending}
-                  className="px-5 py-2 bg-gradient-to-r from-amber-600 to-yellow-600 text-stone-950 font-bold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2 bg-gradient-to-r from-amber-600 to-yellow-600 text-white font-bold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer"
                 >
                   {updateInstMutation.isPending ? 'Saving...' : `Save ${getInstallmentUnits(scheduleLoan).singular} Changes`}
                 </button>
@@ -4400,7 +4400,7 @@ export const MasterData: React.FC = () => {
                 <button
                   type="submit"
                   disabled={updateGroupMutation.isPending}
-                  className="px-5 py-2 bg-gradient-to-r from-amber-600 to-yellow-600 text-stone-950 font-bold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2 bg-gradient-to-r from-amber-600 to-yellow-600 text-white font-bold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer"
                 >
                   {updateGroupMutation.isPending ? 'Saving...' : 'Save Group Changes'}
                 </button>

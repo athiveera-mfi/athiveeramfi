@@ -902,7 +902,7 @@ export const TakeToCoverPanel: React.FC<TakeToCoverPanelProps> = ({
                 <button
                   type="submit"
                   disabled={saveMutation.isPending}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-stone-950 rounded-xl font-black shadow-md shadow-amber-900/20 hover:from-amber-500 hover:to-yellow-500 transition cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-white rounded-xl font-black shadow-md shadow-amber-900/20 hover:from-amber-500 hover:to-yellow-500 transition cursor-pointer disabled:opacity-50"
                 >
                   {saveMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
                   <span>{saveMutation.isPending ? 'Saving...' : editingId ? 'Update Entry' : 'Add Take to Cover'}</span>

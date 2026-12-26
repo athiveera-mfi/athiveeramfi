@@ -294,7 +294,7 @@ export const LoanTiers: React.FC = () => {
             <button
               type="button"
               onClick={handleOpenCreate}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 font-bold rounded-xl text-xs transition cursor-pointer shadow-md shadow-amber-900/20"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-md shadow-amber-900/20"
             >
               <Plus className="w-4 h-4" />
               <span>Add Loan Tier</span>
@@ -856,7 +856,7 @@ export const LoanTiers: React.FC = () => {
                 <button
                   type="submit"
                   disabled={updateMutation.isPending || createMutation.isPending}
-                  className="px-5 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 rounded-xl text-xs font-bold transition cursor-pointer shadow-md shadow-amber-900/20 disabled:opacity-50"
+                  className="px-5 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-md shadow-amber-900/20 disabled:opacity-50"
                 >
                   {updateMutation.isPending || createMutation.isPending ? 'Saving...' : 'Save Tier Changes'}
                 </button>

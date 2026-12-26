@@ -919,7 +919,7 @@ export const ReloanEligible: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => navigate(`/loans?customerId=${cust._id}`)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 text-[11px] font-bold transition cursor-pointer shadow-sm shadow-amber-900/20"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white text-[11px] font-bold transition cursor-pointer shadow-sm shadow-amber-900/20"
                                     title="Open New Loan application for this customer"
                                   >
                                     <HandCoins className="w-3 h-3" />

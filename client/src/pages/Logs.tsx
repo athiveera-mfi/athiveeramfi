@@ -312,7 +312,7 @@ export const Logs: React.FC = () => {
                         ? 'bg-rose-700 text-white shadow-xs'
                         : st === 'SECURITY_7D'
                           ? 'bg-indigo-700 text-white shadow-xs'
-                          : 'bg-[#251b14] dark:bg-amber-600 text-amber-200 dark:text-stone-950 shadow-xs'
+                          : 'bg-[#251b14] dark:bg-amber-600 text-amber-200 dark:text-white shadow-xs'
                     : st === 'DB_LOGS'
                       ? 'text-sky-800 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/40'
                       : st === 'DELETED_7D'

@@ -68,7 +68,7 @@ export const Sidebar: React.FC = () => {
   const navItemClass = ({ isActive }: { isActive: boolean }) =>
     `flex items-center ${isCollapsed ? 'justify-center px-0' : 'gap-3 px-3.5'} py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
       isActive
-        ? 'bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-stone-950 font-bold shadow-md shadow-amber-900/30'
+        ? 'bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-white font-bold shadow-md shadow-amber-900/30'
         : 'text-stone-300 hover:text-amber-200 hover:bg-[#251b14]'
     }`;
 
@@ -321,7 +321,7 @@ export const Sidebar: React.FC = () => {
           {!isCollapsed ? (
             <div className="flex items-center justify-between p-2 rounded-xl bg-[#221812] border border-amber-900/30">
               <div className="flex items-center gap-2.5 overflow-hidden">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-amber-600 to-yellow-500 flex items-center justify-center text-stone-950 font-black text-xs shrink-0 shadow-sm">
+                <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-amber-600 to-yellow-500 flex items-center justify-center text-white font-black text-xs shrink-0 shadow-sm">
                   {user?.name?.charAt(0) || 'U'}
                 </div>
                 <div className="truncate">
@@ -343,7 +343,7 @@ export const Sidebar: React.FC = () => {
             <div className="flex flex-col items-center gap-2 py-1">
               <div
                 title={`${user?.name || 'User'} (${user?.role?.replace('_', ' ')})`}
-                className="w-8 h-8 rounded-lg bg-gradient-to-tr from-amber-600 to-yellow-500 flex items-center justify-center text-stone-950 font-black text-xs shrink-0 shadow-sm"
+                className="w-8 h-8 rounded-lg bg-gradient-to-tr from-amber-600 to-yellow-500 flex items-center justify-center text-white font-black text-xs shrink-0 shadow-sm"
               >
                 {user?.name?.charAt(0) || 'U'}
               </div>

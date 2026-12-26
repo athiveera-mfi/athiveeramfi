@@ -491,7 +491,7 @@ export const Navbar: React.FC = () => {
                                 setIsNotifOpen(false);
                                 if (n.link) navigate(n.link);
                               }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#251b14] hover:bg-amber-900 dark:bg-amber-600 dark:hover:bg-amber-500 text-amber-200 dark:text-stone-950 text-[10px] font-black cursor-pointer transition disabled:opacity-50"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#251b14] hover:bg-amber-900 dark:bg-amber-600 dark:hover:bg-amber-500 text-amber-200 dark:text-white text-[10px] font-black cursor-pointer transition disabled:opacity-50"
                             >
                               <span>{markNotifReadMutation.isPending ? 'Opening...' : 'Open'}</span>
                               <ExternalLink className="w-2.5 h-2.5" />
@@ -676,7 +676,7 @@ export const Navbar: React.FC = () => {
               </span>
             </div>
           </div>
-          <div className="relative w-8 sm:w-9 h-8 sm:h-9 rounded-xl bg-gradient-to-tr from-amber-600 via-amber-500 to-yellow-500 flex items-center justify-center text-stone-950 text-xs sm:text-sm font-black shadow-sm border border-amber-400/40 shrink-0">
+          <div className="relative w-8 sm:w-9 h-8 sm:h-9 rounded-xl bg-gradient-to-tr from-amber-600 via-amber-500 to-yellow-500 flex items-center justify-center text-white text-xs sm:text-sm font-black shadow-sm border border-amber-400/40 shrink-0">
             {user?.name?.charAt(0) || <UserIcon className="w-4 h-4" />}
             {user?.forcePasswordChange && (
               <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-600 border-2 border-[#fffdfa] dark:border-[#18120e]" />
@@ -782,7 +782,7 @@ export const Navbar: React.FC = () => {
                 <button
                   type="submit"
                   disabled={changePwdMutation.isPending}
-                  className="px-4 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-stone-950 rounded-xl font-bold shadow-xs cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-white rounded-xl font-bold shadow-xs cursor-pointer disabled:opacity-50"
                 >
                   {changePwdMutation.isPending
                     ? 'Submitting...'

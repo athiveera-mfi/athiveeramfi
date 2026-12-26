@@ -1718,7 +1718,7 @@ export const Loans: React.FC = () => {
               onClick={() => setShowSavingsPending(prev => !prev)}
               className={`px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs border shrink-0 whitespace-nowrap ${
                 showSavingsPending
-                  ? 'bg-amber-600 text-stone-950 border-amber-500'
+                  ? 'bg-amber-600 text-white border-amber-500'
                   : 'bg-white text-stone-700 border-[#ded3be] hover:bg-[#faf6ee]'
               }`}
               title="View closed/settled loans where customer savings have not yet been returned"
@@ -1762,7 +1762,7 @@ export const Loans: React.FC = () => {
           {canCreate && (
             <button
               onClick={handleOpenNewLoanModal}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 rounded-xl text-xs font-bold shadow-md shadow-amber-900/20 transition cursor-pointer shrink-0 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white rounded-xl text-xs font-bold shadow-md shadow-amber-900/20 transition cursor-pointer shrink-0 whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               <span>New Loan Application</span>
@@ -2990,7 +2990,7 @@ export const Loans: React.FC = () => {
                 <button
                   type="submit"
                   disabled={verifyLoanMutation.isPending}
-                  className="px-5 py-2.5 bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 font-bold rounded-xl shadow-md transition cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2.5 bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white font-bold rounded-xl shadow-md transition cursor-pointer disabled:opacity-50"
                 >
                   {verifyLoanMutation.isPending ? 'Submitting Verification...' : 'Submit Verification to Manager'}
                 </button>
@@ -3245,7 +3245,7 @@ export const Loans: React.FC = () => {
               setTransferRemarks('');
               setIsTransferModalOpen(true);
             }}
-            className="px-4 py-1.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 rounded-xl text-xs font-black shadow-xs transition cursor-pointer flex items-center gap-1.5"
+            className="px-4 py-1.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white rounded-xl text-xs font-black shadow-xs transition cursor-pointer flex items-center gap-1.5"
           >
             <ArrowRightLeft className="w-3.5 h-3.5" />
             <span>{selectionMode === 'GROUP' ? 'Transfer Selected Groups & Loans' : 'Transfer Selected Loans'}</span>
@@ -3531,7 +3531,7 @@ export const Loans: React.FC = () => {
                       remarks: transferRemarks
                     });
                   }}
-                  className="px-4 py-2 bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 font-bold rounded-xl shadow-xs transition cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white font-bold rounded-xl shadow-xs transition cursor-pointer disabled:opacity-50"
                 >
                   {bulkTransferMutation.isPending ? 'Transferring...' : `Confirm Transfer (${transferTargetLoanIds.length})`}
                 </button>
@@ -4397,7 +4397,7 @@ export const Loans: React.FC = () => {
                         onClick={() => handleSelectPreset(p.code)}
                         className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                           managerLoanForm.selectedPresetCode === p.code
-                            ? 'bg-gradient-to-r from-amber-600 to-yellow-600 text-stone-950 shadow-md font-black'
+                            ? 'bg-gradient-to-r from-amber-600 to-yellow-600 text-white shadow-md font-black'
                             : 'bg-[#1e1610] text-stone-300 hover:text-amber-200 border border-amber-950/60'
                         }`}
                       >
@@ -4409,7 +4409,7 @@ export const Loans: React.FC = () => {
                     onClick={() => handleSelectPreset('CUSTOM')}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                       managerLoanForm.selectedPresetCode === 'CUSTOM'
-                        ? 'bg-gradient-to-r from-amber-600 to-yellow-600 text-stone-950 shadow-md font-black'
+                        ? 'bg-gradient-to-r from-amber-600 to-yellow-600 text-white shadow-md font-black'
                         : 'bg-[#1e1610] text-stone-300 hover:text-amber-200 border border-amber-950/60'
                     }`}
                   >
@@ -4703,7 +4703,7 @@ export const Loans: React.FC = () => {
                 <button
                   type="submit"
                   disabled={createManagerLoanMutation.isPending}
-                  className="px-6 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:brightness-110 text-stone-950 font-black rounded-xl text-xs shadow-lg shadow-amber-900/40 transition cursor-pointer disabled:opacity-50 flex items-center gap-2"
+                  className="px-6 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:brightness-110 text-white font-black rounded-xl text-xs shadow-lg shadow-amber-900/40 transition cursor-pointer disabled:opacity-50 flex items-center gap-2"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>
@@ -5108,7 +5108,7 @@ export const Loans: React.FC = () => {
                 <button
                   type="submit"
                   disabled={updateLoanMutation.isPending}
-                  className="px-5 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 font-bold rounded-xl shadow-md shadow-amber-900/20 transition cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white font-bold rounded-xl shadow-md shadow-amber-900/20 transition cursor-pointer disabled:opacity-50"
                 >
                   {updateLoanMutation.isPending ? 'Saving...' : 'Save Loan Changes'}
                 </button>

@@ -592,7 +592,7 @@ export const LoanDetail: React.FC = () => {
                 setSelectedStaffId(loan.assignedStaffId?._id || loan.assignedStaffId || 'MANAGER');
                 setIsAssignModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 font-bold rounded-xl text-xs shadow-xs transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white font-bold rounded-xl text-xs shadow-xs transition cursor-pointer"
             >
               <UserCheck className="w-4 h-4" />
               <span>Transfer Staff</span>
@@ -1403,7 +1403,7 @@ export const LoanDetail: React.FC = () => {
                     });
                   }}
                   disabled={settleMutation.isPending}
-                  className="px-5 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 rounded-xl font-bold shadow-md shadow-amber-900/20 cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white rounded-xl font-bold shadow-md shadow-amber-900/20 cursor-pointer disabled:opacity-50"
                 >
                   {settleMutation.isPending ? 'Closing Loan...' : 'Confirm Pre Close & Close Loan'}
                 </button>
@@ -1486,7 +1486,7 @@ export const LoanDetail: React.FC = () => {
                     });
                     if (ok) assignStaffMutation.mutate(selectedStaffId);
                   }}
-                  className="px-4 py-2 bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 font-bold rounded-xl shadow-xs transition cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white font-bold rounded-xl shadow-xs transition cursor-pointer disabled:opacity-50"
                 >
                   {assignStaffMutation.isPending ? 'Transferring...' : 'Transfer Staff'}
                 </button>
@@ -1844,7 +1844,7 @@ export const LoanDetail: React.FC = () => {
                 <button
                   type="submit"
                   disabled={updateLoanMutation.isPending}
-                  className="px-5 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 font-bold rounded-xl shadow-md shadow-amber-900/20 transition cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white font-bold rounded-xl shadow-md shadow-amber-900/20 transition cursor-pointer disabled:opacity-50"
                 >
                   {updateLoanMutation.isPending ? 'Saving...' : 'Save Loan Changes'}
                 </button>

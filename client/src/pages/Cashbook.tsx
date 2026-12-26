@@ -670,7 +670,7 @@ export const Cashbook: React.FC = () => {
               {canCreate && !isConsolidated && (
                 <button
                   onClick={() => setTakeToCoverAddSignal((n) => n + 1)}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-stone-950 rounded-xl text-xs font-bold shadow-md shadow-amber-900/20 hover:from-amber-500 hover:to-yellow-500 transition cursor-pointer"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-white rounded-xl text-xs font-bold shadow-md shadow-amber-900/20 hover:from-amber-500 hover:to-yellow-500 transition cursor-pointer"
                   title="Add a new Take to Cover entry"
                 >
                   <Plus className="w-4 h-4" />
@@ -725,7 +725,7 @@ export const Cashbook: React.FC = () => {
               {canCreate && !isConsolidated && (
                 <button
                   onClick={() => setIsEntryModalOpen(true)}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-stone-950 rounded-xl text-xs font-bold shadow-md shadow-amber-900/20 hover:from-amber-500 hover:to-yellow-500 transition cursor-pointer"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 text-white rounded-xl text-xs font-bold shadow-md shadow-amber-900/20 hover:from-amber-500 hover:to-yellow-500 transition cursor-pointer"
                   title="Directly add or withdraw partner funds from branch cash balance"
                 >
                   <HandCoins className="w-4 h-4" />
@@ -1907,7 +1907,7 @@ export const Cashbook: React.FC = () => {
                     type="button"
                     onClick={handleSaveDenominations}
                     disabled={saveDenomMutation.isPending}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 font-bold rounded-xl text-xs transition cursor-pointer shadow-md shadow-amber-900/20 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-md shadow-amber-900/20 disabled:opacity-50"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>{saveDenomMutation.isPending ? 'Saving...' : 'Save Tally'}</span>
@@ -2420,7 +2420,7 @@ export const Cashbook: React.FC = () => {
                     type="button"
                     onClick={() => handleSaveDenominations()}
                     disabled={saveDenomMutation.isPending || isDenomLoading || isLedgerLoading || isLedgerPlaceholder}
-                    className="w-full py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 rounded-xl text-xs font-black shadow-md shadow-amber-900/20 transition cursor-pointer disabled:opacity-50"
+                    className="w-full py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white rounded-xl text-xs font-black shadow-md shadow-amber-900/20 transition cursor-pointer disabled:opacity-50"
                   >
                     {saveDenomMutation.isPending ? 'Saving...' : 'Save & Certify Daily Denomination'}
                   </button>
@@ -3238,7 +3238,7 @@ export const Cashbook: React.FC = () => {
                   type="button"
                   onClick={handleConfirmSaveDenominations}
                   disabled={saveDenomMutation.isPending}
-                  className="px-4 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 rounded-xl text-xs font-black shadow-md shadow-amber-900/20 transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                  className="px-4 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white rounded-xl text-xs font-black shadow-md shadow-amber-900/20 transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>{saveDenomMutation.isPending ? 'Saving...' : 'Save Denomination Anyway'}</span>

@@ -400,7 +400,7 @@ export const KmFuelLedgerPanel: React.FC<KmFuelLedgerPanelProps> = ({ embeddedIn
               <button
                 type="submit"
                 disabled={createMutation.isPending || !canAddTrip || calcDistance <= 0}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 font-black rounded-xl shadow-md transition cursor-pointer disabled:opacity-50"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white font-black rounded-xl shadow-md transition cursor-pointer disabled:opacity-50"
               >
                 <Plus className="w-4 h-4" />
                 <span>{createMutation.isPending ? 'Saving...' : 'Submit Trip KM'}</span>
@@ -623,7 +623,7 @@ export const KmFuelLedgerPanel: React.FC<KmFuelLedgerPanelProps> = ({ embeddedIn
                   onClick={() => setStatusFilter(st)}
                   className={`px-2.5 py-1 rounded-lg text-[11px] transition cursor-pointer ${
                     statusFilter === st
-                      ? 'bg-[#251b14] dark:bg-amber-600 text-amber-300 dark:text-stone-950'
+                      ? 'bg-[#251b14] dark:bg-amber-600 text-amber-300 dark:text-white'
                       : 'text-stone-600 dark:text-stone-300 hover:text-stone-900'
                   }`}
                 >

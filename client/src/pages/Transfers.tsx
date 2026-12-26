@@ -374,7 +374,7 @@ export const Transfers: React.FC = () => {
                 destinationBranchId: otherBranch?._id || ''
               });
             }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 rounded-xl text-xs font-bold shadow-md shadow-amber-900/20 transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white rounded-xl text-xs font-bold shadow-md shadow-amber-900/20 transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Record Branch Transfer</span>
@@ -899,7 +899,7 @@ export const Transfers: React.FC = () => {
                 <button
                   type="submit"
                   disabled={transferMutation.isPending}
-                  className="px-5 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 rounded-xl font-bold shadow-md shadow-amber-900/20 disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white rounded-xl font-bold shadow-md shadow-amber-900/20 disabled:opacity-50 cursor-pointer"
                 >
                   {transferMutation.isPending ? 'Initiating...' : 'Initiate Transfer (Deduct Sender Now)'}
                 </button>
@@ -1051,7 +1051,7 @@ export const Transfers: React.FC = () => {
                 <button
                   type="submit"
                   disabled={updateTransferMutation.isPending}
-                  className="px-5 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-stone-950 rounded-xl font-bold shadow-md shadow-amber-900/20 disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white rounded-xl font-bold shadow-md shadow-amber-900/20 disabled:opacity-50 cursor-pointer"
                 >
                   {updateTransferMutation.isPending ? 'Saving Changes...' : 'Save Changes'}
                 </button>

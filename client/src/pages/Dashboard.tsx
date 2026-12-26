@@ -181,7 +181,7 @@ export const Dashboard: React.FC = () => {
             onClick={handlePrintScreenshot}
             disabled={isCapturingScreenshot}
             data-html2canvas-ignore="true"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-stone-950 font-bold text-xs shadow-xs transition cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-white font-bold text-xs shadow-xs transition cursor-pointer disabled:opacity-60"
             title="Download this Dashboard view as a high-resolution PNG screenshot"
           >
             <Printer className="w-3.5 h-3.5" />
