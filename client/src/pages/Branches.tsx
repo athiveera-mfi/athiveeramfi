@@ -495,29 +495,6 @@ export const Branches: React.FC = () => {
                   <Phone className="w-3.5 h-3.5 text-slate-400" />
                   <span className="font-mono">{b.phone || 'Phone not configured'}</span>
                 </div>
-                <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
-                  <Database className={`w-3.5 h-3.5 ${b.hasDedicatedDb ? 'text-amber-600' : 'text-slate-400'}`} />
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                      b.hasDedicatedDb
-                        ? b.dbConnected !== false
-                          ? 'bg-amber-50 text-amber-900 border-amber-300'
-                          : 'bg-rose-50 text-rose-800 border-rose-300'
-                        : 'bg-slate-100 text-slate-700 border-slate-200'
-                    }`}
-                  >
-                    {b.hasDedicatedDb
-                      ? b.dbConnected !== false
-                        ? 'Dedicated DB • Connected'
-                        : 'Dedicated DB • Offline'
-                      : 'Shared Primary DB'}
-                  </span>
-                  {b.dbHostMasked && (
-                    <span className="font-mono text-[10px] text-slate-500 truncate max-w-[210px]" title={b.dbHostMasked}>
-                      {b.dbHostMasked}
-                    </span>
-                  )}
-                </div>
               </div>
 
               {(canEdit || canDelete) && (
