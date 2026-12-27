@@ -15,7 +15,8 @@ import {
   AlertCircle,
   Loader2,
   Eye,
-  EyeOff
+  EyeOff,
+  Download
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth, useBranch } from '../context/appContexts';
@@ -24,6 +25,8 @@ import { BranchCardConfig, EMPTY_COLLECTION_CARD_CONFIG, mergeCardConfig } from 
 import { sanitizePhoneInput, validateOptionalPhone10, validateBranchCode } from '../utils/phoneValidation';
 import { uiConfirm, uiAlert } from '../utils/uiConfirm';
 import { numInputValue, parseNumInput } from '../utils/numberInput';
+import { DbBackupModal, DbBackupTarget } from '../components/DbBackupModal';
+import { DbBackupStatusPill } from '../components/DbBackupStatusPill';
 
 export const Branches: React.FC = () => {
   const { user } = useAuth();
@@ -31,6 +34,7 @@ export const Branches: React.FC = () => {
   const { refreshBranches } = useBranch();
   const { canCreate, canEdit, canDelete } = usePagePermission('branches');
   const queryClient = useQueryClient();
+  const [backupTarget, setBackupTarget] = useState<DbBackupTarget | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showCreateUri, setShowCreateUri] = useState(false);
   const [createDbTest, setCreateDbTest] = useState<{ testing: boolean; ok?: boolean; message?: string } | null>(null);
@@ -370,15 +374,33 @@ export const Branches: React.FC = () => {
             Configure multi-branch locations, track separate physical vault cash reserves, and manage branch parameters
           </p>
         </div>
-        {canCreate && (
-          <button
-            onClick={() => setIsModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white rounded-xl text-xs font-bold shadow-md shadow-amber-900/20 transition cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add New Branch</span>
-          </button>
-        )}
+        {canCreate || isMainAdmin ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {isMainAdmin && (
+              <>
+                <DbBackupStatusPill onClick={() => setBackupTarget({ scope: 'ALL' })} />
+                <button
+                  type="button"
+                  onClick={() => setBackupTarget({ scope: 'ALL' })}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white rounded-xl text-xs font-bold shadow-md shadow-amber-900/20 transition cursor-pointer"
+                  title="Download complete multi-branch database backup (.zip)"
+                >
+                  <Database className="w-4 h-4" />
+                  <span>Full DB Backup</span>
+                </button>
+              </>
+            )}
+            {canCreate && (
+              <button
+                onClick={() => setIsModalOpen(true)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white rounded-xl text-xs font-bold shadow-md shadow-amber-900/20 transition cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add New Branch</span>
+              </button>
+            )}
+          </div>
+        ) : null}
       </div>
 
       {/* Branch Cards Grid */}
@@ -497,8 +519,26 @@ export const Branches: React.FC = () => {
                 </div>
               </div>
 
-              {(canEdit || canDelete) && (
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+              {(canEdit || canDelete || isMainAdmin) && (
+                <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
+                  {isMainAdmin && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBackupTarget({
+                          scope: 'BRANCH',
+                          branchId: b._id,
+                          branchName: b.name,
+                          branchCode: b.code
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-900 font-bold rounded-lg text-xs border border-sky-300 transition cursor-pointer"
+                      title={`Download isolated ZIP backup for ${b.name} (${b.code})`}
+                    >
+                      <Download className="w-3.5 h-3.5 text-sky-700" />
+                      <span>Backup Branch</span>
+                    </button>
+                  )}
                   {canEdit && (
                     <button
                       onClick={() => handleOpenEditBranch(b)}
@@ -1158,6 +1198,8 @@ export const Branches: React.FC = () => {
           </div>
         </div>
       )}
+
+      <DbBackupModal target={backupTarget} onClose={() => setBackupTarget(null)} />
     </div>
   );
 };
