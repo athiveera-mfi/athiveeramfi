@@ -136,11 +136,16 @@ export const Expenses: React.FC = () => {
   const [editExpenseError, setEditExpenseError] = useState('');
 
   const { data: usersData } = useQuery({
-    queryKey: ['users'],
-    queryFn: () => api.getUsers(),
+    queryKey: ['users', selectedBranchId],
+    queryFn: () => api.getUsers({ branchId: selectedBranchId !== 'ALL' ? selectedBranchId : undefined }),
     staleTime: 5 * 60 * 1000
   });
-  const staffList = (usersData?.users || []).filter((u: any) => u.active !== false);
+  const staffList = (usersData?.users || []).filter((u: any) => {
+    if (u.active === false) return false;
+    if (!selectedBranchId || selectedBranchId === 'ALL') return true;
+    const uBranchId = u.branchId?._id ? String(u.branchId._id) : (u.branchId ? String(u.branchId) : '');
+    return !uBranchId || uBranchId === String(selectedBranchId);
+  });
 
   const isAllPageSize = pageSize === 'ALL';
   const { data, isLoading } = useQuery({
@@ -827,8 +832,8 @@ export const Expenses: React.FC = () => {
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold text-slate-800 focus:outline-none focus:border-brand-500"
                 >
                   <option value="">-- Select Category --</option>
-                  {editExpenseForm.category && !allCategories.some(c => c.toUpperCase() === editExpenseForm.category.toUpperCase()) && (
-                    <option value={editExpenseForm.category}>{editExpenseForm.category}</option>
+                  {formData.category && !allCategories.some(c => c.toUpperCase() === formData.category.toUpperCase()) && (
+                    <option value={formData.category}>{formData.category}</option>
                   )}
                   {allCategories.map(cat => (
                     <option key={cat} value={cat}>{cat}</option>
