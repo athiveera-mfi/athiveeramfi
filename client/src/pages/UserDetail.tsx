@@ -160,6 +160,7 @@ export const UserDetail: React.FC = () => {
     password: '',
     active: true,
     collectionsViewMode: 'MODERN' as 'MODERN' | 'CLASSIC',
+    messageLanguage: 'EN' as 'EN' | 'TA',
     autoLogoutMinutes: 0,
     forcePasswordChange: false
   });
@@ -168,6 +169,7 @@ export const UserDetail: React.FC = () => {
   const [activePermBranchId, setActivePermBranchId] = useState<string>('');
   const [applyToAllRole, setApplyToAllRole] = useState<boolean>(false);
   const [permCollectionsViewMode, setPermCollectionsViewMode] = useState<'MODERN' | 'CLASSIC'>('MODERN');
+  const [permMessageLanguage, setPermMessageLanguage] = useState<'EN' | 'TA'>('EN');
 
   const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: ['userDetail', id],
@@ -191,6 +193,7 @@ export const UserDetail: React.FC = () => {
       password: '',
       active: target.active !== false,
       collectionsViewMode: target.collectionsViewMode === 'CLASSIC' ? 'CLASSIC' : 'MODERN',
+      messageLanguage: target.messageLanguage === 'TA' ? 'TA' : 'EN',
       autoLogoutMinutes: typeof target.autoLogoutMinutes === 'number' ? target.autoLogoutMinutes : 0,
       forcePasswordChange: Boolean(target.forcePasswordChange)
     });
@@ -201,6 +204,7 @@ export const UserDetail: React.FC = () => {
     setBranchPermsMap(matrix);
     setActivePermBranchId((prev) => (prev && matrix[prev] ? prev : firstTab));
     setPermCollectionsViewMode(target.collectionsViewMode === 'CLASSIC' ? 'CLASSIC' : 'MODERN');
+    setPermMessageLanguage(target.messageLanguage === 'TA' ? 'TA' : 'EN');
   }, [target, branches]);
 
   const targetUserId = extractId(target?._id || target?.id);
@@ -240,6 +244,9 @@ export const UserDetail: React.FC = () => {
         if (variables?.collectionsViewMode) {
           updateUserLocally({ collectionsViewMode: variables.collectionsViewMode });
         }
+        if (variables?.messageLanguage) {
+          updateUserLocally({ messageLanguage: variables.messageLanguage });
+        }
         if (typeof variables?.autoLogoutMinutes === 'number') {
           updateUserLocally({ autoLogoutMinutes: variables.autoLogoutMinutes });
         }
@@ -262,12 +269,14 @@ export const UserDetail: React.FC = () => {
           role: target.role,
           branchPermissions: branchPermsMap,
           collectionsViewMode: permCollectionsViewMode,
+          messageLanguage: permMessageLanguage,
           ...(targetUserBranch ? { branchId: targetUserBranch } : {})
         });
       }
       return api.updateUser(target._id, {
         branchPermissions: branchPermsMap,
-        collectionsViewMode: permCollectionsViewMode
+        collectionsViewMode: permCollectionsViewMode,
+        messageLanguage: permMessageLanguage
       });
     },
     onSuccess: (res: any) => {
@@ -277,7 +286,7 @@ export const UserDetail: React.FC = () => {
         currentUser?.role === target?.role &&
         (!targetUserBranch || !myBranchId || targetUserBranch === myBranchId);
       if (isSelf || isSameRole) {
-        updateUserLocally({ branchPermissions: branchPermsMap, collectionsViewMode: permCollectionsViewMode });
+        updateUserLocally({ branchPermissions: branchPermsMap, collectionsViewMode: permCollectionsViewMode, messageLanguage: permMessageLanguage });
       }
       refreshUser();
       queryClient.invalidateQueries({ queryKey: ['userDetail', id] });
@@ -397,6 +406,7 @@ export const UserDetail: React.FC = () => {
       phone: editForm.phone,
       active: editForm.active,
       collectionsViewMode: editForm.collectionsViewMode,
+      messageLanguage: editForm.messageLanguage,
       ...(isAdmin || !isSelf
         ? {
             autoLogoutMinutes: editForm.autoLogoutMinutes,
@@ -593,6 +603,7 @@ export const UserDetail: React.FC = () => {
               </span>
               {target.phone && <span className="font-mono">• {target.phone}</span>}
               <span>• View: <strong>{target.collectionsViewMode === 'CLASSIC' ? 'Classic' : 'Modern'}</strong></span>
+              <span>• Msg Lang: <strong>{target.messageLanguage === 'TA' ? 'தமிழ் (Tamil)' : 'English'}</strong></span>
             </div>
           </div>
         </div>
@@ -1066,6 +1077,26 @@ export const UserDetail: React.FC = () => {
                 ))}
               </div>
             </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-stone-300 mb-1">Default SMS / WhatsApp Message Language</label>
+              <div className="inline-flex items-center gap-1 bg-[#f6f0e4] dark:bg-[#2a1a10] p-1 rounded-xl border border-[#ded3be] dark:border-[#442a1b]">
+                {(['EN', 'TA'] as const).map((lng) => (
+                  <button
+                    key={lng}
+                    type="button"
+                    onClick={() => setEditForm({ ...editForm, messageLanguage: lng })}
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      editForm.messageLanguage === lng
+                        ? 'bg-[#251b14] dark:bg-amber-600 text-amber-300 dark:!text-white border border-transparent dark:border-amber-400 shadow-xs'
+                        : 'text-stone-600 dark:text-stone-300 hover:bg-white/60'
+                    }`}
+                  >
+                    {lng === 'EN' ? 'English (Default)' : 'தமிழ் (Tamil)'}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#ece3d4] dark:border-[#3d2719]">
@@ -1291,6 +1322,31 @@ export const UserDetail: React.FC = () => {
                       }`}
                     >
                       {mode === 'MODERN' ? 'Modern (Default)' : 'Classic'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-[#fcf9f2] dark:bg-[#2a1a10] border border-[#ded3be] dark:border-[#442a1b]">
+                <div>
+                  <span className="font-bold text-stone-900 dark:text-stone-100 block text-xs">Default SMS / WhatsApp Language</span>
+                  <span className="text-[10px] text-stone-500 dark:text-stone-400">
+                    Sets the default language for 1-tap customer SMS and WhatsApp reminders/receipts.
+                  </span>
+                </div>
+                <div className="inline-flex items-center gap-1 bg-white dark:bg-[#19110a] p-1 rounded-xl border border-[#ded3be] dark:border-[#523321] shrink-0">
+                  {(['EN', 'TA'] as const).map((lng) => (
+                    <button
+                      key={lng}
+                      type="button"
+                      onClick={() => setPermMessageLanguage(lng)}
+                      className={`px-3 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                        permMessageLanguage === lng
+                          ? 'bg-emerald-700 text-white shadow-xs'
+                          : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-[#2a1b12]'
+                      }`}
+                    >
+                      {lng === 'EN' ? 'English (Default)' : 'தமிழ் (Tamil)'}
                     </button>
                   ))}
                 </div>

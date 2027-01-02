@@ -105,6 +105,7 @@ export const Staff: React.FC = () => {
     branchId: '',
     phone: '',
     collectionsViewMode: 'MODERN' as 'MODERN' | 'CLASSIC',
+    messageLanguage: 'EN' as 'EN' | 'TA',
     autoLogoutMinutes: 0,
     forcePasswordChange: false
   });
@@ -134,6 +135,7 @@ export const Staff: React.FC = () => {
         branchId: '',
         phone: '',
         collectionsViewMode: 'MODERN',
+        messageLanguage: 'EN',
         autoLogoutMinutes: 0,
         forcePasswordChange: false
       });
@@ -764,23 +766,44 @@ export const Staff: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-stone-300 mb-1">Collections Page View</label>
-                <div className="inline-flex items-center gap-1 bg-[#f6f0e4] dark:bg-[#2a1a10] p-1 rounded-xl border border-[#ded3be] dark:border-[#442a1b]">
-                  {(['MODERN', 'CLASSIC'] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      onClick={() => setCreateForm({ ...createForm, collectionsViewMode: mode })}
-                      className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                        createForm.collectionsViewMode === mode
-                          ? 'bg-[#251b14] dark:bg-amber-600 text-amber-300 dark:!text-white border border-transparent dark:border-amber-400 shadow-xs'
-                          : 'text-stone-600 dark:text-stone-300 hover:bg-white/60'
-                      }`}
-                    >
-                      {mode === 'MODERN' ? 'Modern (Default)' : 'Classic View'}
-                    </button>
-                  ))}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-stone-300 mb-1">Collections Page View</label>
+                  <div className="inline-flex items-center gap-1 bg-[#f6f0e4] dark:bg-[#2a1a10] p-1 rounded-xl border border-[#ded3be] dark:border-[#442a1b]">
+                    {(['MODERN', 'CLASSIC'] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setCreateForm({ ...createForm, collectionsViewMode: mode })}
+                        className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                          createForm.collectionsViewMode === mode
+                            ? 'bg-[#251b14] dark:bg-amber-600 text-amber-300 dark:!text-white border border-transparent dark:border-amber-400 shadow-xs'
+                            : 'text-stone-600 dark:text-stone-300 hover:bg-white/60'
+                        }`}
+                      >
+                        {mode === 'MODERN' ? 'Modern (Default)' : 'Classic View'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-stone-300 mb-1">Default SMS / WhatsApp Language</label>
+                  <div className="inline-flex items-center gap-1 bg-[#f6f0e4] dark:bg-[#2a1a10] p-1 rounded-xl border border-[#ded3be] dark:border-[#442a1b]">
+                    {(['EN', 'TA'] as const).map((lng) => (
+                      <button
+                        key={lng}
+                        type="button"
+                        onClick={() => setCreateForm({ ...createForm, messageLanguage: lng })}
+                        className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                          createForm.messageLanguage === lng
+                            ? 'bg-[#251b14] dark:bg-amber-600 text-amber-300 dark:!text-white border border-transparent dark:border-amber-400 shadow-xs'
+                            : 'text-stone-600 dark:text-stone-300 hover:bg-white/60'
+                        }`}
+                      >
+                        {lng === 'EN' ? 'English (Default)' : 'தமிழ் (Tamil)'}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
